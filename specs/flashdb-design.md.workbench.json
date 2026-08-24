@@ -1,0 +1,668 @@
+{
+  "diagrams": {
+    "flow": [],
+    "sequence": [
+      {
+        "id": "sequence-1",
+        "name": "KVDB 写入流程",
+        "nodes": [],
+        "edges": [],
+        "participants": [
+          {
+            "id": "P1",
+            "label": "用户应用",
+            "x": 90
+          },
+          {
+            "id": "P2",
+            "label": "fdb_kvdb",
+            "x": 320
+          },
+          {
+            "id": "P3",
+            "label": "KV缓存",
+            "x": 550
+          },
+          {
+            "id": "P4",
+            "label": "扇区管理",
+            "x": 780
+          },
+          {
+            "id": "P5",
+            "label": "Flash I/O",
+            "x": 1010
+          },
+          {
+            "id": "P6",
+            "label": "GC回收",
+            "x": 1240
+          }
+        ],
+        "messages": [
+          {
+            "id": "M1",
+            "from": "P1",
+            "to": "P2",
+            "label": "fdb_kv_set(key, value)",
+            "type": "sync",
+            "y": 155
+          },
+          {
+            "id": "M2",
+            "from": "P2",
+            "to": "P2",
+            "label": "lock()",
+            "type": "sync",
+            "y": 225
+          },
+          {
+            "id": "M3",
+            "from": "P2",
+            "to": "P3",
+            "label": "查找KV (by name_crc)",
+            "type": "sync",
+            "y": 295
+          },
+          {
+            "id": "M4",
+            "from": "P3",
+            "to": "P2",
+            "label": "缓存命中/未命中",
+            "type": "return",
+            "y": 365
+          },
+          {
+            "id": "M5",
+            "from": "P2",
+            "to": "P5",
+            "label": "旧KV标记 PRE_DELETE",
+            "type": "sync",
+            "y": 435
+          },
+          {
+            "id": "M6",
+            "from": "P2",
+            "to": "P4",
+            "label": "分配新KV空间",
+            "type": "sync",
+            "y": 505
+          },
+          {
+            "id": "M7",
+            "from": "P4",
+            "to": "P2",
+            "label": "空间不足",
+            "type": "return",
+            "y": 575
+          },
+          {
+            "id": "M8",
+            "from": "P2",
+            "to": "P6",
+            "label": "触发GC回收",
+            "type": "sync",
+            "y": 645
+          },
+          {
+            "id": "M9",
+            "from": "P6",
+            "to": "P5",
+            "label": "迁移有效KV / 擦除脏扇区",
+            "type": "sync",
+            "y": 715
+          },
+          {
+            "id": "M10",
+            "from": "P6",
+            "to": "P2",
+            "label": "GC完成",
+            "type": "return",
+            "y": 785
+          },
+          {
+            "id": "M11",
+            "from": "P2",
+            "to": "P5",
+            "label": "写KV头部 (PRE_WRITE)",
+            "type": "sync",
+            "y": 855
+          },
+          {
+            "id": "M12",
+            "from": "P2",
+            "to": "P5",
+            "label": "写键名 + 值数据",
+            "type": "sync",
+            "y": 925
+          },
+          {
+            "id": "M13",
+            "from": "P2",
+            "to": "P5",
+            "label": "更新状态 WRITE (提交)",
+            "type": "sync",
+            "y": 995
+          },
+          {
+            "id": "M14",
+            "from": "P2",
+            "to": "P5",
+            "label": "旧KV标记 DELETED",
+            "type": "sync",
+            "y": 1065
+          },
+          {
+            "id": "M15",
+            "from": "P2",
+            "to": "P3",
+            "label": "更新缓存",
+            "type": "sync",
+            "y": 1135
+          },
+          {
+            "id": "M16",
+            "from": "P2",
+            "to": "P2",
+            "label": "unlock()",
+            "type": "sync",
+            "y": 1205
+          },
+          {
+            "id": "M17",
+            "from": "P2",
+            "to": "P1",
+            "label": "FDB_NO_ERR",
+            "type": "return",
+            "y": 1275
+          }
+        ],
+        "classes": [],
+        "relations": [],
+        "layoutDirection": "tree"
+      },
+      {
+        "id": "sequence-2",
+        "name": "TSDB 追加流程",
+        "nodes": [],
+        "edges": [],
+        "participants": [
+          {
+            "id": "P1",
+            "label": "用户应用",
+            "x": 90
+          },
+          {
+            "id": "P2",
+            "label": "fdb_tsdb",
+            "x": 320
+          },
+          {
+            "id": "P3",
+            "label": "时间回调",
+            "x": 550
+          },
+          {
+            "id": "P4",
+            "label": "扇区管理",
+            "x": 780
+          },
+          {
+            "id": "P5",
+            "label": "Flash I/O",
+            "x": 1010
+          }
+        ],
+        "messages": [
+          {
+            "id": "M1",
+            "from": "P1",
+            "to": "P2",
+            "label": "fdb_tsl_append(blob)",
+            "type": "sync",
+            "y": 155
+          },
+          {
+            "id": "M2",
+            "from": "P2",
+            "to": "P2",
+            "label": "lock()",
+            "type": "sync",
+            "y": 225
+          },
+          {
+            "id": "M3",
+            "from": "P2",
+            "to": "P3",
+            "label": "get_time()",
+            "type": "sync",
+            "y": 295
+          },
+          {
+            "id": "M4",
+            "from": "P3",
+            "to": "P2",
+            "label": "timestamp",
+            "type": "return",
+            "y": 365
+          },
+          {
+            "id": "M5",
+            "from": "P2",
+            "to": "P4",
+            "label": "检查扇区剩余空间",
+            "type": "sync",
+            "y": 435
+          },
+          {
+            "id": "M6",
+            "from": "P4",
+            "to": "P2",
+            "label": "扇区已满",
+            "type": "return",
+            "y": 505
+          },
+          {
+            "id": "M7",
+            "from": "P2",
+            "to": "P5",
+            "label": "保存end_info / 标记FULL",
+            "type": "sync",
+            "y": 575
+          },
+          {
+            "id": "M8",
+            "from": "P2",
+            "to": "P5",
+            "label": "格式化新扇区 (EMPTY→USING)",
+            "type": "sync",
+            "y": 645
+          },
+          {
+            "id": "M9",
+            "from": "P2",
+            "to": "P5",
+            "label": "写TSL状态 (PRE_WRITE)",
+            "type": "sync",
+            "y": 715
+          },
+          {
+            "id": "M10",
+            "from": "P2",
+            "to": "P5",
+            "label": "写索引数据 (time, log_len, log_addr)",
+            "type": "sync",
+            "y": 785
+          },
+          {
+            "id": "M11",
+            "from": "P2",
+            "to": "P5",
+            "label": "写blob数据",
+            "type": "sync",
+            "y": 855
+          },
+          {
+            "id": "M12",
+            "from": "P2",
+            "to": "P5",
+            "label": "更新TSL状态 WRITE (提交)",
+            "type": "sync",
+            "y": 925
+          },
+          {
+            "id": "M13",
+            "from": "P2",
+            "to": "P4",
+            "label": "更新扇区信息 (empty_idx, empty_data)",
+            "type": "sync",
+            "y": 995
+          },
+          {
+            "id": "M14",
+            "from": "P2",
+            "to": "P2",
+            "label": "unlock()",
+            "type": "sync",
+            "y": 1065
+          },
+          {
+            "id": "M15",
+            "from": "P2",
+            "to": "P1",
+            "label": "FDB_NO_ERR",
+            "type": "return",
+            "y": 1135
+          }
+        ],
+        "classes": [],
+        "relations": [],
+        "layoutDirection": "tree"
+      }
+    ],
+    "class": [
+      {
+        "id": "class-1",
+        "name": "FlashDB 数据结构类图",
+        "nodes": [],
+        "edges": [],
+        "participants": [],
+        "messages": [],
+        "classes": [
+          {
+            "id": "C1",
+            "label": "fdb_db",
+            "attributes": [
+              "+ name: const char*",
+              "+ type: fdb_db_type",
+              "+ storage: union { dir: const char* }",
+              "+ sec_size: uint32_t",
+              "+ max_size: uint32_t",
+              "+ oldest_addr: uint32_t",
+              "+ init_ok: bool",
+              "+ file_mode: bool",
+              "+ not_formatable: bool",
+              "+ cur_file_sec: uint32_t[]",
+              "+ cur_file: FILE[]",
+              "+ cur_sec: uint32_t",
+              "+ lock: void (*)(fdb_db_t)",
+              "+ unlock: void (*)(fdb_db_t)",
+              "+ user_data: void*"
+            ],
+            "methods": [
+              "+ _fdb_init_ex()",
+              "+ _fdb_init_finish()",
+              "+ _fdb_deinit()",
+              "+ _fdb_flash_read()",
+              "+ _fdb_flash_write()",
+              "+ _fdb_flash_erase()"
+            ],
+            "x": 981,
+            "y": 152
+          },
+          {
+            "id": "C2",
+            "label": "fdb_kvdb",
+            "attributes": [
+              "+ parent: fdb_db",
+              "+ default_kvs: fdb_default_kv",
+              "+ gc_request: bool",
+              "+ in_recovery_check: bool",
+              "+ cur_kv: fdb_kv",
+              "+ cur_sector: kvdb_sec_info",
+              "+ last_is_complete_del: bool",
+              "+ kv_cache_table: kv_cache_node[]",
+              "+ sector_cache_table: kvdb_sec_info[]",
+              "+ ver_num: uint32_t",
+              "+ user_data: void*"
+            ],
+            "methods": [
+              "+ fdb_kvdb_init()",
+              "+ fdb_kvdb_deinit()",
+              "+ fdb_kvdb_control()",
+              "+ fdb_kvdb_check()",
+              "+ fdb_kv_set()",
+              "+ fdb_kv_get()",
+              "+ fdb_kv_set_blob()",
+              "+ fdb_kv_get_blob()",
+              "+ fdb_kv_del()",
+              "+ fdb_kv_set_default()",
+              "+ fdb_kv_print()",
+              "+ fdb_kv_iterator_init()",
+              "+ fdb_kv_iterate()",
+              "+ gc_collect()"
+            ],
+            "x": 456,
+            "y": 348
+          },
+          {
+            "id": "C3",
+            "label": "fdb_tsdb",
+            "attributes": [
+              "+ parent: fdb_db",
+              "+ cur_sec: tsdb_sec_info",
+              "+ last_time: fdb_time_t",
+              "+ get_time: fdb_get_time",
+              "+ max_len: size_t",
+              "+ rollover: bool",
+              "+ user_data: void*"
+            ],
+            "methods": [
+              "+ fdb_tsdb_init()",
+              "+ fdb_tsdb_deinit()",
+              "+ fdb_tsdb_control()",
+              "+ fdb_tsl_append()",
+              "+ fdb_tsl_append_with_ts()",
+              "+ fdb_tsl_iter()",
+              "+ fdb_tsl_iter_reverse()",
+              "+ fdb_tsl_iter_by_time()",
+              "+ fdb_tsl_query_count()",
+              "+ fdb_tsl_set_status()",
+              "+ fdb_tsl_clean()"
+            ],
+            "x": 1590,
+            "y": 555
+          },
+          {
+            "id": "C4",
+            "label": "fdb_kv",
+            "attributes": [
+              "+ status: fdb_kv_status_t",
+              "+ crc_is_ok: bool",
+              "+ name_len: uint8_t",
+              "+ magic: uint32_t",
+              "+ len: uint32_t",
+              "+ value_len: uint32_t",
+              "+ name: char[FDB_KV_NAME_MAX]",
+              "+ addr: { start: uint32_t, value: uint32_t }"
+            ],
+            "methods": [],
+            "x": 90,
+            "y": 1090
+          },
+          {
+            "id": "C5",
+            "label": "fdb_tsl",
+            "attributes": [
+              "+ status: fdb_tsl_status_t",
+              "+ time: fdb_time_t",
+              "+ log_len: uint32_t",
+              "+ addr: { index: uint32_t, log: uint32_t }"
+            ],
+            "methods": [],
+            "x": 1590,
+            "y": 1435
+          },
+          {
+            "id": "C6",
+            "label": "fdb_blob",
+            "attributes": [
+              "+ buf: void*",
+              "+ size: size_t",
+              "+ saved: { meta_addr: uint32_t, addr: uint32_t, len: size_t }"
+            ],
+            "methods": [
+              "+ fdb_blob_make()",
+              "+ fdb_blob_read()"
+            ],
+            "x": 1290,
+            "y": 1090
+          },
+          {
+            "id": "C7",
+            "label": "kvdb_sec_info",
+            "attributes": [
+              "+ check_ok: bool",
+              "+ status: { store: fdb_sector_store_status_t, dirty: fdb_sector_dirty_status_t }",
+              "+ addr: uint32_t",
+              "+ magic: uint32_t",
+              "+ combined: uint32_t",
+              "+ remain: size_t",
+              "+ empty_kv: uint32_t"
+            ],
+            "methods": [],
+            "x": 390,
+            "y": 1090
+          },
+          {
+            "id": "C8",
+            "label": "tsdb_sec_info",
+            "attributes": [
+              "+ check_ok: bool",
+              "+ status: fdb_sector_store_status_t",
+              "+ addr: uint32_t",
+              "+ magic: uint32_t",
+              "+ start_time: fdb_time_t",
+              "+ end_time: fdb_time_t",
+              "+ end_idx: uint32_t",
+              "+ end_info_stat: fdb_tsl_status_t[2]",
+              "+ remain: size_t",
+              "+ empty_idx: uint32_t",
+              "+ empty_data: uint32_t"
+            ],
+            "methods": [],
+            "x": 1590,
+            "y": 1090
+          },
+          {
+            "id": "C9",
+            "label": "kv_cache_node",
+            "attributes": [
+              "+ name_crc: uint16_t",
+              "+ active: uint16_t",
+              "+ addr: uint32_t"
+            ],
+            "methods": [],
+            "x": 690,
+            "y": 1090
+          },
+          {
+            "id": "C10",
+            "label": "fdb_default_kv",
+            "attributes": [
+              "+ kvs: fdb_default_kv_node*",
+              "+ num: size_t"
+            ],
+            "methods": [],
+            "x": 990,
+            "y": 1090
+          },
+          {
+            "id": "C11",
+            "label": "fdb_kv_iterator",
+            "attributes": [
+              "+ curr_kv: fdb_kv",
+              "+ iterated_cnt: uint32_t",
+              "+ iterated_obj_bytes: size_t",
+              "+ iterated_value_bytes: size_t",
+              "+ sector_addr: uint32_t",
+              "+ traversed_len: uint32_t"
+            ],
+            "methods": [
+              "+ fdb_kv_iterator_init()",
+              "+ fdb_kv_iterate()"
+            ],
+            "x": 1890,
+            "y": 80
+          }
+        ],
+        "relations": [
+          {
+            "id": "R1",
+            "from": "C2",
+            "to": "C1",
+            "label": "继承",
+            "type": "inheritance"
+          },
+          {
+            "id": "R2",
+            "from": "C3",
+            "to": "C1",
+            "label": "继承",
+            "type": "inheritance"
+          },
+          {
+            "id": "R3",
+            "from": "C2",
+            "to": "C4",
+            "label": "包含当前KV",
+            "type": "composition"
+          },
+          {
+            "id": "R4",
+            "from": "C2",
+            "to": "C7",
+            "label": "包含扇区信息",
+            "type": "composition"
+          },
+          {
+            "id": "R5",
+            "from": "C2",
+            "to": "C9",
+            "label": "KV缓存",
+            "type": "aggregation"
+          },
+          {
+            "id": "R6",
+            "from": "C2",
+            "to": "C10",
+            "label": "默认KV集合",
+            "type": "aggregation"
+          },
+          {
+            "id": "R7",
+            "from": "C3",
+            "to": "C8",
+            "label": "包含扇区信息",
+            "type": "composition"
+          },
+          {
+            "id": "R8",
+            "from": "C11",
+            "to": "C4",
+            "label": "迭代KV",
+            "type": "aggregation"
+          },
+          {
+            "id": "R9",
+            "from": "C2",
+            "to": "C6",
+            "label": "使用Blob",
+            "type": "dependency"
+          },
+          {
+            "id": "R10",
+            "from": "C3",
+            "to": "C6",
+            "label": "使用Blob",
+            "type": "dependency"
+          },
+          {
+            "id": "R11",
+            "from": "C8",
+            "to": "C5",
+            "label": "引用TSL",
+            "type": "dependency"
+          },
+          {
+            "id": "R12",
+            "from": "C7",
+            "to": "C4",
+            "label": "引用KV",
+            "type": "dependency"
+          }
+        ],
+        "layoutDirection": "tree"
+      }
+    ]
+  },
+  "activeInstanceIds": {
+    "flow": null,
+    "sequence": "sequence-2",
+    "class": "class-1"
+  },
+  "revision": 82,
+  "createdAt": "2026-08-22T17:27:05+08:00",
+  "updatedAt": "2026-08-22T17:33:03+08:00",
+  "updatedBy": "workbench"
+}

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Spec · 需求设计工作台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css?v=20260822-34" />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script type="module">
+      import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+      window.mermaid = mermaid;
+      mermaid.initialize({ startOnLoad: false, suppressErrorRendering: true, theme: 'base', themeVariables: { fontFamily: 'Inter', primaryColor: '#ffffff', primaryBorderColor: '#111111', primaryTextColor: '#111111', lineColor: '#555555', secondaryColor: '#f5f5f5', tertiaryColor: '#ffffff' } });
+      window.dispatchEvent(new Event('mermaid-ready'));
+    </script>
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <div class="brand"><span class="brand-mark">S</span><span>Spec</span></div>
+        <div class="header-actions">
+          <div class="history-actions" role="group" aria-label="编辑历史"><button class="icon-button bordered" id="undoBtn" title="撤回（Ctrl+Z）" aria-label="撤回" disabled><i data-lucide="undo-2"></i></button><button class="icon-button bordered" id="redoBtn" title="重做（Ctrl+Shift+Z）" aria-label="重做" disabled><i data-lucide="redo-2"></i></button></div>
+          <button class="button secondary" id="saveBtn" title="保存（Ctrl+S）"><i data-lucide="save"></i><span>保存</span></button>
+          <button class="button secondary" id="mcpInfoBtn"><i data-lucide="plug"></i><span id="mcpLabel">MCP 未连接</span></button>
+          <button class="button primary" id="exportBtn"><i data-lucide="download"></i>导出 Markdown</button>
+        </div>
+      </header>
+      <main class="workspace">
+        <aside class="document-sidebar" id="documentSidebar">
+          <div class="document-sidebar-header">
+            <div><span class="pane-label">PROJECT</span><h2>需求文档</h2></div>
+            <div class="document-sidebar-actions">
+              <button class="icon-button bordered" id="newSpecDirectory" title="新建目录" aria-label="新建目录"><i data-lucide="folder-plus"></i></button>
+              <button class="icon-button bordered" id="newSpecDocument" title="新建文档" aria-label="新建文档"><i data-lucide="file-plus-2"></i></button>
+            </div>
+          </div>
+          <div class="document-root-row"><i data-lucide="folder"></i><span>specs</span><span class="document-count" id="specDocumentCount">0</span></div>
+          <div class="document-tree" id="specTree" role="tree"><div class="document-empty">还没有保存的需求文档</div></div>
+          <div class="document-sidebar-footer"><span id="specCurrentStatus">未打开文档</span><button class="text-button" id="saveSpecButton" title="保存当前文档到 specs"><i data-lucide="save"></i>保存</button></div>
+        </aside>
+        <section class="pane editor-pane">
+          <div class="pane-header"><div><span class="pane-label">EDITOR</span><h1 id="documentName">未命名需求</h1></div><span class="character-count" id="charCount">0 字符</span></div>
+          <div class="markdown-toolbar" role="toolbar" aria-label="Markdown 快捷插入">
+            <button class="tool" data-insert="h1" title="插入一级标题"><span class="tool-symbol">H1</span><span>标题</span></button>
+            <button class="tool icon-only" data-insert="h2" title="插入二级标题"><span class="tool-symbol">H2</span></button>
+            <span class="toolbar-divider"></span>
+            <button class="tool" data-insert="quote" title="插入标注引用"><i data-lucide="text-quote"></i><span>标注</span></button>
+            <button class="tool" data-insert="code" title="插入代码块"><i data-lucide="square-code"></i><span>代码块</span></button>
+            <button class="tool" data-insert="table" title="插入表格"><i data-lucide="table-2"></i><span>表格</span></button>
+            <button class="tool" data-diagram="flow" title="打开流程图画布"><i data-lucide="git-branch"></i><span>流程图</span></button>
+            <button class="tool" data-diagram="sequence" title="打开 UML 时序图画布"><i data-lucide="waypoints"></i><span>时序图</span></button>
+            <button class="tool" data-diagram="class" title="打开 UML 类图画布"><i data-lucide="boxes"></i><span>类图</span></button>
+            <span class="toolbar-divider"></span>
+            <button class="tool icon-only" data-insert="bold" title="粗体"><i data-lucide="bold"></i></button>
+            <button class="tool icon-only" data-insert="link" title="插入链接"><i data-lucide="link-2"></i></button>
+          </div>
+          <div class="table-picker" id="tablePicker" role="dialog" aria-label="选择表格尺寸" hidden>
+            <span class="table-picker-label">表格尺寸</span>
+            <div class="table-size-controls">
+              <label><span>行</span><input id="tableRows" type="number" min="1" max="30" value="3" inputmode="numeric" /></label>
+              <span class="table-size-times">×</span>
+              <label><span>列</span><input id="tableColumns" type="number" min="1" max="30" value="3" inputmode="numeric" /></label>
+            </div>
+            <div class="table-picker-footer"><span id="tableSizeSummary">3 行 × 3 列</span><button class="button primary" id="insertTable">插入</button></div>
+          </div>
+          <textarea id="sourceEditor" spellcheck="false" aria-label="Markdown 需求编辑器" placeholder="从这里开始写需求，或等待 Agent 通过 MCP 推送内容…"></textarea>
+          <div class="editor-footer"><span><kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Enter</kbd> 流式预览</span><button id="streamBtn" class="text-button"><i data-lucide="play"></i>流式预览</button></div>
+        </section>
+        <section class="pane preview-pane">
+          <div class="pane-header preview-heading"><div><span class="pane-label">PREVIEW</span><h2>实时预览</h2></div><div class="preview-heading-actions"><span class="stream-state" id="streamState"><span class="state-dot"></span><span>本地实时渲染</span></span><button class="icon-button" id="previewFullscreen" title="独占屏幕预览" aria-label="独占屏幕预览"><i data-lucide="maximize-2"></i></button></div></div>
+          <div class="preview-scroll" id="previewScroll"><div class="empty-preview" id="emptyPreview"><i data-lucide="file-text"></i><strong>还没有内容</strong><span>开始输入 Markdown，预览会显示在这里。</span></div><article id="previewContent" class="markdown-preview"></article><div class="render-cursor" id="renderCursor"></div></div>
+        </section>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+    <dialog class="diagram-dialog" id="diagramDialog">
+      <div class="diagram-header">
+        <div class="diagram-title"><span class="brand-mark">S</span><div><span class="pane-label">DIAGRAM EDITOR</span><h2 id="diagramTitle">流程图</h2></div></div>
+        <div class="diagram-modes" role="group" aria-label="图表类型"><button class="mode-button active" data-mode="flow">流程图</button><button class="mode-button" data-mode="sequence">UML 时序图</button><button class="mode-button" data-mode="class">UML 类图</button></div>
+        <div class="diagram-actions"><button class="icon-button bordered" id="diagramZoomOut" title="缩小"><i data-lucide="zoom-out"></i></button><button class="zoom-display" id="diagramZoomValue" title="恢复 100%">100%</button><button class="icon-button bordered" id="diagramZoomIn" title="放大"><i data-lucide="zoom-in"></i></button><button class="button secondary" id="closeDiagram">取消</button><button class="button primary" id="insertDiagram"><i data-lucide="corner-down-left"></i><span id="insertDiagramLabel">插入 Markdown</span></button></div>
+      </div>
+      <div class="diagram-workspace">
+        <aside class="diagram-palette">
+          <div class="diagram-instance-panel">
+            <div class="instance-panel-header"><span class="palette-label">实例</span><button class="icon-button bordered" id="addDiagramInstance" title="新建实例"><i data-lucide="plus"></i></button></div>
+            <div class="diagram-instance-list" id="diagramInstanceList" role="list"></div>
+          </div>
+          <div class="palette-section" id="flowPalette">
+            <span class="palette-label">节点</span>
+            <button class="shape-button" data-shape="terminal"><span class="shape-preview terminal"></span><span>开始 / 结束</span></button>
+            <button class="shape-button" data-shape="process"><span class="shape-preview process"></span><span>处理</span></button>
+            <button class="shape-button" data-shape="decision"><span class="shape-preview decision"></span><span>判断</span></button>
+            <button class="shape-button" data-shape="data"><span class="shape-preview data"></span><span>数据</span></button>
+            <button class="shape-button" data-shape="document"><span class="shape-preview document"></span><span>文档</span></button>
+            <button class="shape-button" data-shape="note"><span class="shape-preview note"></span><span>便签</span></button>
+            <span class="sequence-hint">按住 Ctrl，依次单击两个节点建立连线。</span>
+          </div>
+          <div class="palette-section" id="sequencePalette" hidden>
+            <span class="palette-label">生命线</span>
+            <button class="shape-button" id="addParticipant"><i data-lucide="user-round-plus"></i><span>参与者</span></button>
+            <span class="sequence-hint">从生命线拖到另一个参与者创建消息；选中消息后可切换类型。</span>
+          </div>
+          <div class="palette-section" id="classPalette" hidden>
+            <span class="palette-label">类</span>
+            <button class="shape-button" id="addClassEntity"><i data-lucide="box"></i><span>类</span></button>
+            <span class="sequence-hint">按住 Ctrl，依次单击两个类建立关系；在右侧选择关系类型。</span>
+          </div>
+          <div class="palette-section palette-operations">
+            <span class="palette-label">操作</span>
+            <button class="shape-button danger" id="deleteDiagramItem" disabled><i data-lucide="trash-2"></i><span>删除选中</span></button>
+          </div>
+        </aside>
+        <div class="diagram-viewport" id="diagramViewport">
+          <div class="diagram-stage-spacer" id="diagramStageSpacer"><div class="diagram-stage" id="diagramStage"><svg class="diagram-edges" id="diagramEdges" aria-hidden="true"></svg><div id="diagramItems"></div><div class="flow-edge-actions" id="flowEdgeActions" hidden role="toolbar" aria-label="流程图连线操作">
+            <button class="icon-button" type="button" data-flow-edge-direction="reverse" title="反向箭头" aria-label="反向箭头"><i data-lucide="arrow-left"></i></button>
+            <button class="icon-button" type="button" data-flow-edge-direction="forward" title="正向箭头" aria-label="正向箭头"><i data-lucide="arrow-right"></i></button>
+            <button class="icon-button" type="button" data-flow-edge-direction="both" title="双向箭头" aria-label="双向箭头"><i data-lucide="arrow-left-right"></i></button>
+            <button class="icon-button" type="button" data-flow-edge-direction="none" title="移除箭头" aria-label="移除箭头"><i data-lucide="minus"></i></button>
+            <span class="flow-edge-actions-divider"></span>
+            <button class="icon-button danger" type="button" id="deleteFlowEdge" title="删除连线" aria-label="删除连线"><i data-lucide="trash-2"></i></button>
+          </div></div></div>
+          <div class="diagram-empty" id="diagramEmpty"><i data-lucide="mouse-pointer-2"></i><span id="diagramEmptyText">从左侧添加节点</span></div>
+          <div class="connection-prompt" id="connectionPrompt" hidden><span class="prompt-step">1</span><span id="connectionPromptText">请选择起点</span></div>
+        </div>
+        <aside class="diagram-inspector" id="diagramInspector" hidden>
+          <div class="inspector-header"><span class="palette-label">属性</span><button class="icon-button" id="closeInspector" title="取消选择"><i data-lucide="x"></i></button></div>
+          <label><span>名称</span><input id="itemLabelInput" /></label>
+          <label id="edgeDirectionField" hidden><span>连线方向</span><select id="edgeDirectionInput"><option value="forward">正向</option><option value="reverse">反向</option><option value="both">双向</option><option value="none">无箭头</option></select></label>
+          <label id="messageTypeField" hidden><span>消息类型</span><select id="messageTypeInput"><option value="sync">同步消息</option><option value="async">异步消息</option><option value="return">返回消息</option></select></label>
+          <label id="classAttributesField" hidden><span>属性（每行一项）</span><textarea id="classAttributesInput" rows="6" placeholder="+id: String"></textarea></label>
+          <label id="classMethodsField" hidden><span>方法（每行一项）</span><textarea id="classMethodsInput" rows="6" placeholder="+save(): void"></textarea></label>
+          <label id="classRelationTypeField" hidden><span>关系类型</span><select id="classRelationTypeInput"><option value="association">关联</option><option value="inheritance">继承</option><option value="aggregation">聚合</option><option value="composition">组合</option><option value="dependency">依赖</option></select></label>
+        </aside>
+      </div>
+      <div class="diagram-toast" id="diagramToast" role="status"></div>
+    </dialog>
+    <dialog id="mcpDialog">
+      <div class="dialog-header"><div><span class="pane-label">STREAMABLE HTTP</span><h2>MCP 渲染服务</h2></div><button class="icon-button" id="closeDialog" title="关闭"><i data-lucide="x"></i></button></div>
+      <p>Agent 调用渲染工具时，生成内容会持续写入编辑器并同步更新预览。</p>
+      <div class="endpoint"><span>Endpoint</span><code>http://127.0.0.1:8765/mcp</code><button class="icon-button" id="copyEndpoint" title="复制地址"><i data-lucide="copy"></i></button></div>
+      <div class="tool-description"><span>Tool</span><code>render_requirement_doc</code></div>
+      <div class="dialog-footer"><button class="button secondary" id="closeDialog2">关闭</button><button class="button primary" id="copySnippet"><i data-lucide="copy"></i>复制调用示例</button></div>
+    </dialog>
+    <script src="./app.js?v=20260822-34"></script>
+  </body>
+</html>
