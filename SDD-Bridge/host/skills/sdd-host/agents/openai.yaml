@@ -1,0 +1,4 @@
+interface:
+  display_name: "SDD · 本机上机验证"
+  short_description: "在无源码主机上按本地测试配置获取二进制、复核结果、反馈问题和提问"
+  default_prompt: "请用 $sdd-host 检查连接、确认目标和测试范围，并对指定构建执行获准的上机验证。"

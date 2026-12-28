@@ -1,0 +1,22 @@
+{
+  "project": "demo",
+  "station": "station-a",
+  "store": "var/demo-station-a",
+  "outbox": "release/demo-station-a",
+  "targets": {"windows-x64":"app.exe", "linux-x64":"app", "linux-arm64":"app", "board-m4-v1":"firmware.bin"},
+  "max_bytes": 134217728,
+  "publication": "manual",
+  "poll_seconds": 5,
+  "agent": {
+    "type": "http", "timeout": 45, "token_env": "CODEAGENT_TOKEN",
+    "url": "https://agent.example.invalid/api/tasks",
+    "routes": {
+      "build":{"args":{"request":"$"}},
+      "ask":{"url":"https://agent.example.invalid/api/questions","args":{"request":"$"}},
+      "feedback":{"url":"https://agent.example.invalid/api/results","args":{"request":"$"}},
+      "poll":{"url":"https://agent.example.invalid/api/status","args":{"job":"$ticket","id":"$id","project":"$project"}}
+    },
+    "fields":{"state":"state","ticket":"ticket","revision":"revision","answer":"answer"},
+    "states":{"queued":"pending","running":"pending","built":"ready","replied":"answered"}
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "project":"demo",
+  "station":"station-a",
+  "alias":"sdd-validation",
+  "workspace":"results",
+  "ssh_timeout":120,
+  "max_bytes":134217728,
+  "profiles":{
+    "windows-smoke":{
+      "enabled":false,"runner_host":"windows-x64","target":"windows-x64","mode":"native",
+      "cases":[{"id":"b01","stdin":"LEFT\n","stdout":"LEFT 5\n","stderr":"","exit":0,"timeout":10}]
+    },
+    "linux-smoke":{
+      "enabled":false,"runner_host":"linux-x64","target":"linux-x64","mode":"native",
+      "cases":[{"id":"b01","stdin":"LEFT\n","stdout":"LEFT 5\n","stderr":"","exit":0,"timeout":10}]
+    },
+    "arm64-smoke":{
+      "enabled":false,"runner_host":"linux-arm64","target":"linux-arm64","mode":"native",
+      "cases":[{"id":"b01","args":["--self-test"],"exit":0,"stdout":"PASS\n","timeout":30}]
+    },
+    "board-smoke":{
+      "enabled":false,"runner_host":"windows-x64","target":"board-m4-v1","mode":"harness",
+      "runner":"C:\\Lab\\approved-runner.exe","infra_exit":[125],
+      "cases":[{"id":"b01","args":["--case","boot-health"],"exit":0,"stdout":"PASS\n","timeout":60}]
+    }
+  }
+}

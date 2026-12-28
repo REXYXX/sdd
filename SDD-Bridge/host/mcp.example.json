@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sdd-verify": {
+      "command": "C:/lab/venv/Scripts/python.exe",
+      "args": ["-B", "C:/lab/host/agent_mcp.py", "--config", "C:/lab/host/host.json", "--enable", "ask", "--enable", "fetch"]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "SDD · 远程开发与答疑"
+  short_description: "处理受限主机转交的开发、编译、行为问答和与构建关联的上机验证反馈"
+  default_prompt: "请用 $sdd-codeagent 按当前事件类型处理任务，只返回允许对外发布的结果。"

@@ -1,0 +1,20 @@
+{
+  "project": "demo",
+  "station": "station-a",
+  "store": "var/demo-station-a",
+  "outbox": "release/demo-station-a",
+  "targets": {"windows-x64":"app.exe","linux-x64":"app","linux-arm64":"app","board-m4-v1":"firmware.bin"},
+  "publication":"manual",
+  "agent": {
+    "type":"mcp",
+    "url":"https://agent.example.invalid/mcp",
+    "token_env":"CODEAGENT_TOKEN",
+    "timeout":45,
+    "routes":{
+      "build":{"tool":"development_build","args":{"request":"$"}},
+      "ask":{"tool":"explain_behavior","args":{"request":"$"}},
+      "feedback":{"tool":"receive_result","args":{"request":"$"}},
+      "poll":{"tool":"job_status","args":{"ticket":"$ticket","project":"$project","id":"$id"}}
+    }
+  }
+}

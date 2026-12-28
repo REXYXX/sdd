@@ -1,0 +1,9 @@
+Host sdd-validation
+    HostName exchange.example.invalid
+    User sdd_station_a
+    IdentityFile ~/.ssh/sdd_station_a
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+    BatchMode yes
+    ForwardAgent no
+    ClearAllForwardings yes

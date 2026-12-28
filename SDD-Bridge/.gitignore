@@ -1,0 +1,17 @@
+# Machine-local configuration and credentials
+/host/host.json
+/host/mcp.json
+/host/ssh-config
+/server/server.json
+.env
+.env.*
+*.key
+*.pem
+
+# Verification data, publication queue and local builds
+/host/results/
+/server/var/
+/server/release/
+/build-demo/
+.venv/
+__pycache__/
