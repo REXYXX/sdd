@@ -1,32 +1,27 @@
-# 本机 Agent 快速接入
+# Windows 测试机
 
-## 内网直连
+先在 Linux 启动服务。Windows 解压后进入 host 目录，**双击 connect.cmd，输入 Linux 服务器 IP**。也可以在本目录的 PowerShell 执行 `.\connect.cmd 10.0.0.22`。
 
-只需本目录和 Python 3.10+。先让服务器启动，再在本目录执行下面两行。第一行只需安装一次。第二行替换为**服务器 IP**，Windows 也可双击 connect.cmd 输入 IP。
+请准备 64 位 Python 3.10+，含 venv 和 pip。首次启动自动创建 .venv。Windows x64 离线包包含常规 CPython 3.10–3.14 的直连依赖。Git 源码版使用本机配置的 Python 包源。无需安装 OpenSSH 客户端。已自行准备环境时可直接用 `python host.py connect 10.0.0.22`。
 
-```text
-python -m pip install -r requirements.txt
-python host.py connect 10.0.0.22
-```
+核对两端的 SSH 指纹，匹配后在本机终端输入 8 位配对码。成功会显示 `"connected":true` 和平台列表。之后同一用户运行 `.\host.cmd doctor` 即可，不再输入密码。内置 SSH 客户端只使用本应用的身份，配对后校验已保存的服务器公钥。[AsyncSSH 主机公钥接口](https://asyncssh.readthedocs.io/en/latest/api.html#asyncssh.get_server_host_key)
 
-核对两端的 SSH 指纹，匹配后在本机终端输入 8 位配对码。成功会显示 `"connected":true` 和平台列表。之后同一用户运行 `python host.py doctor` 即可，不再输入密码。内置 SSH 客户端只使用本应用的身份，配对后校验已保存的服务器公钥。[AsyncSSH 主机公钥接口](https://asyncssh.readthedocs.io/en/latest/api.html#asyncssh.get_server_host_key)
+**怎样使用**　doctor 返回 inbox 时由服务器侧 Agent 主动收件。返回 http 或 mcp 时由相应适配器处理。先试 `.\host.cmd ask q01 "启动需要哪些条件？"`，之后用 `.\host.cmd status q01` 查答复。
 
-**怎样使用**　doctor 返回 inbox 时由服务器侧 Agent 主动收件。返回 http 或 mcp 时由相应适配器处理。先试 `python host.py ask q01 "启动需要哪些条件？"`，之后用 `python host.py status q01` 查答复。
+如获准验证一个能无参数启动的程序，可用以下操作。省略 target 时自动使用 Windows 测试机的 runner_host。需要交叉目标或外接设备时，仍可在构建号后指定 target。逐条执行，到 ready 才能下载，确认程序可信且允许执行后再 run。
 
-如获准验证一个能无参数启动的程序，可用以下操作。把 windows-x64 换成 doctor 中与本机相符的 runner_host。逐条执行，到 ready 才能下载，确认程序可信且允许执行后再 run。
-
-```text
-python host.py build b01 windows-x64 "构建无参数可启动的验证程序"
-python host.py status b01
-python host.py fetch b01
-python host.py run b01 smoke r01
-python host.py report r01
-python host.py feedback r01
+```powershell
+.\host.cmd build b01 "构建无参数可启动的验证程序"
+.\host.cmd status b01
+.\host.cmd fetch b01
+.\host.cmd run b01 smoke r01
+.\host.cmd report r01
+.\host.cmd feedback r01
 ```
 
 内置 smoke 只验证本机程序无参数、空输入时能在 10 秒内退出且退出码为 0。它不证明业务验收通过，不会自行启动下载的程序。设备烧录、参数和业务断言按第 3 节另配。自定义 profiles 可写入用户目录下的 `.sdd-bridge/host/host.json`，同一服务器重连保留设置。CLI 与 MCP 均按显式 --config、个人配对、当前目录 host.json 的顺序选择配置。配对完成后同用户启动 agent_mcp.py 可省略 --config 及其路径。
 
-**连接异常**　确认服务器窗口仍在运行，双方填写对方 IP，TCP 8022 可达。自选端口时两端都追加 `--port 端口号`。服务器变更 IP 时重新 connect。公钥变更会停止连接，先向服务器管理员核实，确认换机后用 `python host.py connect 新IP --reset` 重新配对。不要把配对码或私钥给 Agent，也不要把 .sdd-bridge 提交到 Git。
+**连接异常**　确认服务器窗口仍在运行，双方填写对方 IP，TCP 8022 可达。自选端口时两端都追加 `--port 端口号`。服务器变更 IP 时重新 connect。公钥变更会停止连接，先向服务器管理员核实，确认换机后用 `.\host.cmd connect 新IP --reset` 重新配对。不要把配对码或私钥给 Agent，也不要把 .sdd-bridge 提交到 Git。
 
 ## 1　进阶 · 原有系统 OpenSSH 配置（直连跳过）
 

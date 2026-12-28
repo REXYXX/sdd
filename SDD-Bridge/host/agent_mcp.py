@@ -57,8 +57,10 @@ def main():
         return host.submit(dict(kind="ask",id=id,ref=ref,target=None,text=question))
 
     @op("build",True)
-    def build(id: str, target: str, task: str, ref: str | None = None) -> dict[str, Any]:
-        """Request remote development/build only when authorized. Reuse the same id for retries."""
+    def build(id: str, task: str, target: str | None = None, ref: str | None = None) -> dict[str, Any]:
+        """Use this host's target by default, or pass an explicit target. Reuse the ID for retries."""
+        if target is None:
+            target = machine()
         return host.submit(dict(kind="build",id=id,ref=ref,target=target,text=task))
 
     @op("fetch",True)

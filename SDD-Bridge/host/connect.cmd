@@ -1,6 +1,10 @@
 @echo off
 setlocal
-pushd "%~dp0"
-python -B host.py
-popd
-pause
+if "%~1"=="" (
+    call "%~dp0host.cmd"
+) else (
+    call "%~dp0host.cmd" connect %*
+)
+set "rc=%errorlevel%"
+if "%~1"=="" pause
+exit /b %rc%

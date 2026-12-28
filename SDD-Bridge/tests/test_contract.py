@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 BASE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(BASE/"server"))
-from gateway import Exchange, public_text
+from gateway import Exchange, public_text, check_windows_image
 from listener import Pairing
 from adapters import bind
 from protocol import BridgeError, validate_event, sha
@@ -44,6 +44,12 @@ class PairingContract(unittest.TestCase):
                 Pairing(self.path, ip, port, False)
 
 
+def image_header(machine=0x8664, flags=2):
+    """Only the signature and fields consumed by the release check."""
+    return (b"MZ".ljust(60,b"\0") + (64).to_bytes(4,"little") + b"PE\0\0" +
+            machine.to_bytes(2,"little") + bytes(16) + flags.to_bytes(2,"little"))
+
+
 class Contract(unittest.TestCase):
     def setUp(self):
         t=tempfile.TemporaryDirectory()
@@ -55,18 +61,30 @@ class Contract(unittest.TestCase):
         self.addCleanup(self.ex.db.close)
         self.build=dict(kind="build",id="b1",ref=None,text="build it",target="windows-x64")
         self.report=dict(kind="feedback",id="r1",ref="b1",target="windows-x64",station="station-a",
-                         sha256=sha(b"MZ123"),suite="demo",suite_sha256=sha(b"suite"),
+                         sha256=sha(image_header()),suite="demo",suite_sha256=sha(b"suite"),
                          cases=[dict(case="b01",state="pass",exit=0,ms=5)],verdict="pass")
 
     def publish(self):
         self.ex.submit(self.build)
         d=self.ex.out/"b1"
         d.mkdir(parents=True)
-        (d/"app.exe").write_bytes(b"MZ123")
+        (d/"app.exe").write_bytes(image_header())
         with patch("adapters.invoke",return_value={"state":"ready","revision":"v1"}):
             self.assertEqual(self.ex.tick()["state"],"review")
         with self.ex.db:
             self.ex.release("b1")
+
+    def test_windows_target(self):
+        check_windows_image(image_header(0xaa64), "windows-arm64", "app.exe")
+        with self.assertRaisesRegex(BridgeError,"WRONG_PE_ARCH"):
+            check_windows_image(image_header(0xaa64), "windows-x64", "app.exe")
+        with self.assertRaisesRegex(BridgeError,"WRONG_PE_KIND"):
+            check_windows_image(image_header(flags=0x2002), "windows-x64", "app.exe")
+
+    def test_reject_linux_and_truncated_files(self):
+        for data in (b"\x7fELF"+bytes(120),b"MZ123",image_header()[:-1]):
+            with self.assertRaisesRegex(BridgeError,"NOT_PE"):
+                check_windows_image(data, "windows-x64", "app.exe")
 
     def test_identity_and_replay(self):
         self.assertEqual(self.ex.submit(self.build), self.ex.submit(self.build))

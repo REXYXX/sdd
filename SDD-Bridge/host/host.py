@@ -215,7 +215,8 @@ def main():
         cmd = sub.add_parser(op)
         cmd.add_argument("id")
         if op=="build":
-            cmd.add_argument("target")
+            cmd.add_argument("target", nargs="?", default=machine(),
+                             help="target platform, defaults to this verification host")
         if op in ("build","ask"):
             cmd.add_argument("text")
             cmd.add_argument("--ref")

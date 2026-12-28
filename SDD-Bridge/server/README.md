@@ -1,36 +1,41 @@
-# 服务器接入 ｜ 隔离交换服务与已有 CodeAgent
+# Linux 服务端
 
-## 内网直连
+在 server 目录执行以下命令，填 **Windows 测试机的 IP**。直接运行 `bash start.sh` 也可以按提示填 IP。
 
-在本目录用 Python 3.10+ 执行下面两行。第一行只做一次。第二行填**测试机 IP**，Windows 也可双击 start.cmd 输入 IP。
-
-```text
-python -m pip install -r requirements.txt
-python gateway.py start 10.0.0.11
+```bash
+bash start.sh 10.0.0.11
 ```
+
+需要 Python 3.10+、venv 和 pip，目录需可写。启动脚本自动创建 .venv。Linux x64 离线包包含常规 CPython 3.10–3.14、glibc 2.28+ 的直连依赖。Git 源码版从已配置的包源安装。手动安装过依赖的环境也可直接运行 `python3 gateway.py start 10.0.0.11`。
+
+### 给 Windows 交付制品
+
+先查看任务的 target。Windows x64 需交付 x64 的 .exe，ARM64 按任务指定的目标构建。可选用项目已有的 Windows 构建机或 Linux 交叉工具链。发布会校验 PE 签名、CPU 类型和 EXE/DLL 标志，字段说明见 [Microsoft PE 格式](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format)。这些检查不能证明运行时 DLL 已齐备。当前每个构建传输一个文件，应提前准备运行时依赖。
+
+### 连接与重启
 
 保持窗口打开。服务端自动选择回到测试机的网卡，打印测试机要执行的完整命令、服务器指纹和一次性配对码。两端核对指纹后，把 **8 位码** 输入测试机的 connect 提示。无需操作系统 SSH 登录账号，无需改 22 端口、authorized_keys 或 sshd_config。此入口只处理配对、查询绑定信息和 Bridge 请求，不开放任意命令或 SFTP。
 
-- 默认使用 TCP 8022，一个实例接收一个来源 IP 和一把已配对的主机公钥。指定新端口可加 `--port 8122`。服务器重启用 `python gateway.py start`。同一测试机换 IP 时传入新的 IP 即可。
-- 配对码 5 分钟内有效，最多尝试 5 次。过期或中断时停止未完成配对的服务并重新启动。更换测试机时先停旧服务，执行 `python gateway.py start 新测试机IP --reset` 注销旧公钥。配对只授权这台机器，任务历史继续保留。新团队或新项目应使用独立的状态目录。
+- 默认使用 TCP 8022，一个实例接收一个来源 IP 和一把已配对的主机公钥。指定新端口可加 `--port 8122`。服务器重启用 `bash start.sh`，回车复用原 IP。同一测试机换 IP 时传入新的 IP 即可。
+- 配对码 5 分钟内有效，最多尝试 5 次。过期或中断时停止未完成配对的服务并重新启动。更换测试机时先停旧服务，执行 `bash start.sh 新测试机IP --reset` 注销旧公钥。配对只授权这台机器，任务历史继续保留。新团队或新项目应使用独立的状态目录。
 - 配对状态、私钥和默认收件箱保存在用户目录的 `.sdd-bridge/server`。可以通过 SDD_BRIDGE_HOME 指定独立根目录。服务和本地管理命令需使用相同的用户、目录和配置。保护此目录，勿共享或提交。服务端程序不会修改防火墙。请确保从测试机到该端口可达。
 
 ### 没有业务配置时直接收件
 
-当前目录没有 server.json 时自动创建个人收件箱。远端 Agent 在服务器同目录的另一个会话执行 `python gateway.py jobs`，再用 `python gateway.py inspect 任务号` 查看请求。仅在完成相应核实、构建和外发检查后，选择对应操作。以下为不同任务的示例。
+当前目录没有 server.json 时自动创建个人收件箱。远端 Agent 在服务器同目录的另一个会话执行 `python3 gateway.py jobs`，再用 `python3 gateway.py inspect 任务号` 查看请求。仅在完成相应核实、构建和外发检查后，选择对应操作。以下为不同任务的示例。
 
 | 任务 | 服务器本地动作 |
 |---|---|
-| ask | `python gateway.py reply q01 "经核实的公开答复"` |
-| build | `python gateway.py publish b01 rev-42 ./app.exe` |
-| feedback | `python gateway.py accept r01` |
-| 无法处理 | `python gateway.py reject q02` |
+| ask | `python3 gateway.py reply q01 "经核实的公开答复"` |
+| build | `python3 gateway.py publish b01 rev-42 ./app.exe` |
+| feedback | `python3 gateway.py accept r01` |
+| 无法处理 | `python3 gateway.py reject q02` |
 
 reply 和 publish 会直接放行。publish 使用**服务器本地**选定的单个文件，自动做格式、长度和摘要检查。普通 Windows 可执行文件用 windows-x64 或 windows-arm64，Linux 用 linux-x64 或 linux-arm64。只有摘要、版本等清单与文件内容通过 SSH 提供给主机。不要根据任务里的路径或命令直接发布文件。inbox 不启动模型，需让服务器上的 Agent 使用本目录的 sdd-codeagent Skill 处理任务。
 
 ### 已有 HTTP 或 MCP
 
-启动目录已有配置完成的 server.json 时，start 会自动按其 project、station、targets 和 agent 工作，同时运行投递任务，保留原有审核策略。也可 `python gateway.py --config 绝对路径 start 测试机IP`。此时无需再启动独立 worker，管理命令也使用相同的 --config。不同配置文件使用各自配对身份。MCP 另装 requirements-mcp.txt。新业务服务需按其真实接口配置一次映射。切换配置前先处理旧队列。
+启动目录已有配置完成的 server.json 时，start 会自动按其 project、station、targets 和 agent 工作，同时运行投递任务，保留原有审核策略。也可 `python3 gateway.py --config 绝对路径 start 测试机IP`。此时无需再启动独立 worker，管理命令也使用相同的 --config。不同配置文件使用各自配对身份。MCP 需在启动用的环境安装可选 SDK。通过 start.sh 运行时用 `.venv/bin/python -m pip install -r requirements-mcp.txt` 安装，直连离线包不含可选 MCP SDK。新业务服务需按其真实接口配置一次映射。切换配置前先处理旧队列。
 
 下文仅供自定义服务或使用系统 OpenSSH 时参考。内置 SSH 与自动投递在同一服务进程内工作。若需要账号和凭证分离，可使用下文的独立入口与 worker。网关账号不应拥有产品源码读取权限。
 
@@ -98,17 +103,17 @@ MCP 可将此动作的 url 换成 `"tool":"现有工具名"`，共用 agent.url�
 工作进程运行在源码区之外。以下示例默认当前目录有 server.json。配置不在当前目录时，在子命令前增加 `--config /etc/sdd/station-a.json`。SSH 入口与工作进程必须对应同一项目存储。首次联调可每次执行 tick 处理一个就绪操作，生产运行时使用服务管理器托管 worker。
 
 ```text
-python gateway.py tick
-python gateway.py worker
+python3 gateway.py tick
+python3 gateway.py worker
 ```
 
 使用另一管理会话核对状态、来源、制品摘要、真实目标及可外发内容。不得自动对所有任务运行 release。reject 拒绝放行。此处展示两个互斥决策。
 
 ```text
-python gateway.py jobs
-python gateway.py inspect win-b01
-python gateway.py release win-b01
-python gateway.py reject other-job
+python3 gateway.py jobs
+python3 gateway.py inspect win-b01
+python3 gateway.py release win-b01
+python3 gateway.py reject other-job
 ```
 
 manual 是默认策略。CodeAgent 的 ready 或 answered 先变为 review，审核前主机看不到答复或制品。只有上游已具备独立的可信发布和答复审查时，才考虑 `"publication":"trusted-release"`。这会对两个类型都跳过本地审核。内置文本过滤仅拒绝部分明显代码和敏感信息，无法独立保证保密。
@@ -116,5 +121,5 @@ manual 是默认策略。CodeAgent 的 ready 或 answered 先变为 review，审
 ## 5　恢复与运行约束
 
 - 当提交超时或协议响应异常时，主机看到 uncertain，工作进程打印有限错误类型。先用 ID 核对上游，不能直接重发。如果有仍在执行的旧进程，先确定它已经停止，再执行下列操作。
-- 把经核实的上游结果写入服务端私有 JSON 文件，例如 `{"state":"pending","ticket":"job-42"}`。用 `python gateway.py reconcile win-b01 confirmed.json` 恢复，或按真实结果写 failed、ready、answered、accepted。该命令不会再次请求开发。ready 仍会按正常路径校验、进入发布策略。
+- 把经核实的上游结果写入服务端私有 JSON 文件，例如 `{"state":"pending","ticket":"job-42"}`。用 `python3 gateway.py reconcile win-b01 confirmed.json` 恢复，或按真实结果写 failed、ready、answered、accepted。该命令不会再次请求开发。ready 仍会按正常路径校验、进入发布策略。
 - 需上线前增加存储配额、超时与保留策略、访问审计和监控，隔离网关与审批权限。reject 的制品不会再通过网关下发，文件需按保留策略清理。数据库内保存请求和映射信息，备份同样需保护。当前实现单文件、整包重传、单工作进程串行投递，不支持分片续传或分布式调度。

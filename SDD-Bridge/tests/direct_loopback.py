@@ -134,7 +134,8 @@ def run(root, probe, mode):
         assert "支持离线启动吗" in g("inspect","q1")["payload"]
         g("reply","q1","支持")
         assert h("status","q1")["answer"] == "支持"
-        h("build","b1",info["runner_host"],"本机验证")
+        h("build","b1","本机验证")
+        assert json.loads(g("inspect","b1")["payload"])["target"] == info["runner_host"]
         g("publish","b1","test-v1",str(probe))
         result = h("fetch","b1")
         assert (Path(result["directory"])/"artifact").read_bytes() == probe.read_bytes()
@@ -145,6 +146,7 @@ def run(root, probe, mode):
         assert h("status","r1")["state"] == "accepted"
         subprocess.run([sys.executable, "-B", BASE/"tests/check_stdio.py", "--paired"],
                        cwd=host, check=True, timeout=60)
+        assert json.loads(g("inspect","mcp-build")["payload"])["target"] == info["runner_host"]
         print("LAN inbox: wrong PIN, pairing, command isolation, replay denial and round trip passed",flush=True)
     os.environ["SDD_BRIDGE_HOME"] = str(srv)
     with listen(server) as code:

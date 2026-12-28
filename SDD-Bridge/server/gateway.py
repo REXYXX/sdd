@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import sqlite3
+import struct
 import sys
 import tempfile
 import time
@@ -22,6 +23,18 @@ def public_text(value):
                         r'Bearer\s+|(?:[A-Z]:\\|/(?:etc|home|srv|opt|usr)/)|'
                         r'\.(?:cpp|hpp|pdb|cc|cxx|git)\b', value), "REVIEW_TEXT")
     return value
+
+
+def check_windows_image(data, target, filename):
+    """Check the PE signature and COFF fields before sending a Linux build to Windows."""
+    check(len(data) >= 64 and data[:2] == b"MZ", "NOT_PE")
+    offset, = struct.unpack_from("<I", data, 0x3c)
+    check(64 <= offset <= len(data)-24 and data[offset:offset+4] == b"PE\0\0", "NOT_PE")
+    machine, = struct.unpack_from("<H", data, offset+4)
+    flags, = struct.unpack_from("<H", data, offset+22)
+    expected = {"windows-x64":0x8664, "windows-arm64":0xaa64}.get(target)
+    check(expected is None or machine == expected, "WRONG_PE_ARCH")
+    check(bool(flags & 0x2000) == filename.endswith(".dll"), "WRONG_PE_KIND")
 
 
 def config_path(explicit, start=False):
@@ -137,8 +150,8 @@ class Exchange:
         with path.open("rb") as f:
             content = f.read(self.limit+1)
         check(0 < len(content) <= self.limit, "SIZE_LIMIT")
-        if name.endswith((".exe", ".dll")):
-            check(content.startswith(b"MZ"), "NOT_PE")
+        if name.endswith((".exe", ".dll")) or target in ("windows-x64", "windows-arm64"):
+            check_windows_image(content, target, name)
         if name in ("app", "app.so"):
             check(content.startswith(b"\x7fELF"), "NOT_ELF")
         manifest = dict(id=jid, target=target, revision=revision, bytes=len(content), sha256=sha(content))

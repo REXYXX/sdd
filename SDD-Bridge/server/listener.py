@@ -128,7 +128,7 @@ async def listen(config, args, info, dispatch, worker=None):
             print(f"Pairing code: {pair.pin}  (5 min, 5 attempts, restart to renew)")
         else:
             print("Paired | start --reset to replace the host")
-        print(f"Host: python host.py connect {local}" +
+        print(f"Host: .\\connect.cmd {local}" +
               (f" --port {pair.port}" if pair.port != PORT else ""), flush=True)
         if worker:
             while True:

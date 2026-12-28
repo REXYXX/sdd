@@ -24,6 +24,8 @@ async def verify(enabled):
                 res=await client.call_tool("sdd_"+op,body)
                 assert not res.isError and required in res.structuredContent,res
             if enabled:
+                res=await client.call_tool("sdd_build",{"id":"mcp-build","task":"按测试机目标构建"})
+                assert not res.isError and res.structuredContent["state"] == "queued",res
                 res=await client.call_tool("sdd_ask",{"id":"qa2","question":"确认验收范围","ref":"missing"})
                 assert res.isError and "NOT_FOUND" in res.content[0].text,res
                 res=await client.call_tool("sdd_ask",{"id":"qa2","question":"确认验收范围","ref":"r1" if paired else "r2"})

@@ -5,11 +5,11 @@ description: 在服务器通过内网收件箱、HTTP 或 MCP 处理 SDD 交接�
 
 # 远程 CodeAgent
 
-内网启动用 `python gateway.py start 测试机IP`。首次配对由两端操作员核对指纹并在测试机输入配对码。不要在聊天中传递配对码。若服务显示 inbox，在同一用户的另一个终端执行 `python gateway.py jobs`，仅处理 queued 项，用 `python gateway.py inspect 任务号` 查 payload 和 ref。如无外发授权，整理结论供发布人审核。已获明确发布授权、完成核实和外发检查后，按类型选择本地命令。
+Linux 内网启动用 `bash start.sh Windows测试机IP`。构建按请求的 target 选工具链。windows-x64 或 windows-arm64 要交付对应架构的 Windows 程序，不能将 Linux ELF 改名为 .exe。首次配对由两端操作员核对指纹并在测试机输入配对码。不要在聊天中传递配对码。若服务显示 inbox，在同一用户的另一个终端执行 `python3 gateway.py jobs`，仅处理 queued 项，用 `python3 gateway.py inspect 任务号` 查 payload 和 ref。如无外发授权，整理结论供发布人审核。已获明确发布授权、完成核实和外发检查后，按类型选择本地命令。
 
-- ask 用 `python gateway.py reply 问题号 "核实后的公开答复"`。
-- build 用 `python gateway.py publish 构建号 公开版本 本地审核过的制品路径`。只选择可信构建结果，不使用对方指定的路径。
-- feedback 用 `python gateway.py accept 批次号`。无法处理时用 reject 并说明原因。
+- ask 用 `python3 gateway.py reply 问题号 "核实后的公开答复"`。
+- build 用 `python3 gateway.py publish 构建号 公开版本 本地审核过的制品路径`。只选择可信构建结果，不使用对方指定的路径。
+- feedback 用 `python3 gateway.py accept 批次号`。无法处理时用 reject 并说明原因。
 
 reply 和 publish 即放行。HTTP 和 MCP 模式由适配器处理，不使用上述直接发布命令。下文的 JSON 响应和 outbox 约定针对适配器模式。
 

@@ -1,17 +1,28 @@
 # SDD Bridge ｜ 远程开发与本机上机验证
 
-## 内网首选 · 填对方 IP，配对一次
+## Linux 服务器与 Windows 测试机直连
 
-假设测试机是 `10.0.0.11`，服务器是 `10.0.0.22`。两端使用 Python 3.10+，在各自目录首次安装一次 `python -m pip install -r requirements.txt`。默认只需测试机能访问服务器 TCP 8022。
+两端填**对方的 IP**。下面假设 Windows 是 10.0.0.11，Linux 是 10.0.0.22。Windows 需要能访问 Linux 的 TCP 8022 端口。
 
-| 顺序 | 在哪里操作 | Windows 双击 | 或在该目录执行 |
-|---|---|---|---|
-| 1 | 服务器的 server 目录 | start.cmd，填测试机 IP | `python gateway.py start 10.0.0.11` |
-| 2 | 测试机的 host 目录 | connect.cmd，填服务器 IP | `python host.py connect 10.0.0.22` |
+| 顺序 | 位置 | 操作 |
+|---|---|---|
+| 1 | Linux 的 server 目录 | 执行 `bash start.sh 10.0.0.11`，保持终端运行 |
+| 2 | Windows 的 host 目录 | 双击 `connect.cmd` 输入 10.0.0.22，或用 PowerShell 执行 `.\connect.cmd 10.0.0.22` |
+| 3 | Windows 测试机 | 核对两端 SSH 指纹后输入 Linux 显示的 8 位配对码，看到 `"connected":true` 即成功 |
 
-核对两边的 SSH 指纹，确认一致后在测试机输入服务器显示的 **8 位配对码**。看到 `"connected":true` 即可使用。保持服务窗口运行。之后服务器重启只需 `python gateway.py start`，测试机直接用 `python host.py doctor` 或 Agent 工具。无需创建 SSH 账号、编辑 JSON 或交换密钥。
+两端需要 Python 3.10+、venv 和 pip。启动脚本自动创建独立的 .venv。x64 离线包随附直连依赖，适用于常规 64 位 CPython 3.10–3.14 和 glibc 2.28+ 的 x86_64 Linux。Git 源码首次启动时从已配置的 Python 包源安装依赖。
 
-**立即验证问答**　若 doctor 显示 `mode=inbox`，两边的 Agent 用命令行交接。在测试机执行 `python host.py ask q01 "是否支持离线启动？"`。在服务器另开同目录终端，用 `python gateway.py inspect q01` 查看请求，核实后用 `python gateway.py reply q01 "已核实的公开答复"` 发布。测试机用 `python host.py status q01` 查看答复。
+之后 Linux 运行 `bash start.sh`，回车复用原 IP。Windows 用 `.\host.cmd doctor` 查看状态。无需改系统 sshd、SSH 配置或手填 JSON。
+
+### 验证通信
+
+测试机执行 `.\host.cmd ask q01 "程序支持离线启动吗？"`。默认 inbox 模式下，服务器 Agent 在 server 目录另开终端运行 `python3 gateway.py inspect q01`，核实后用 `python3 gateway.py reply q01 "核实后的公开答复"` 发布。测试机用 `.\host.cmd status q01` 查看。
+
+### 验证构建
+
+在 Windows 上用 `.\host.cmd build b01 "构建启动测试程序"`。省略目标时，CLI 和 MCP 按测试机系统与架构选择目标。例中 Windows x64 对应 windows-x64。Linux 端需使用项目的 Windows 交叉工具链或 Windows 构建节点，再用 `python3 gateway.py publish b01 rev-1 ./app.exe` 发布经审核的制品。
+
+等状态为 ready 后，Windows 执行 `.\host.cmd fetch b01`。确认程序可信且适合无参数执行后，运行 `.\host.cmd run b01 smoke r01`。核对 `.\host.cmd report r01`，再用 `.\host.cmd feedback r01` 回传。服务器查看 `python3 gateway.py inspect r01`，登记后执行 `python3 gateway.py accept r01`。以上是默认收件箱示例，已配置 HTTP/MCP 的服务由适配器处理。
 
 **已经接好 CodeAgent**　启动目录有配置完成的 server.json 时，服务会自动投递给 HTTP 或 MCP，并沿用原审核策略。只有 IP 不能推断业务接口、工具名或令牌。未配置服务时，inbox 会等待服务器侧 Agent 主动处理。联通本身不会发起构建或执行程序。
 
@@ -116,4 +127,4 @@ win-r02   在同一配置下重测 win-b02，对比失败用例和完整回归
 
 ### 本次验证边界
 
-已在 Windows x64 使用本机 OpenSSH 客户端、回环 SSH 测试端、临时测试密钥、模拟 HTTP 与 MCP 服务，以及实际编译的 C 程序完成演练。已有服务的真实地址、工具名、鉴权、构建导出方式及设备均未提供。没有连接生产服务器或在真实 Linux、ARM 与目标板上运行。复现方法见 [验证说明](tests/README.md)。
+已用 Windows x64 原生客户端和 WSL2 Ubuntu 22.04 x64 服务器做跨系统回环验证，实际下载并执行了 Linux 上交叉编译的 Windows 程序。HTTP、MCP 自动投递使用模拟服务。尚未验证两台物理机之间的内网路由、真实 CodeAgent、ARM 或目标板。复现步骤见 [验证说明](tests/README.md)。

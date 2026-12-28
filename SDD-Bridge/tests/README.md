@@ -34,13 +34,23 @@ direct_loopback 使用实际的 start 与 connect 命令、临时用户目录、
 
 Linux x64 单配置生成器可将二进制路径替换为 build-demo/probe。测试脚本目前只适配 Windows x64 和 Linux x64。真实运行器可另外配置 ARM 和外接设备。不要传入来源不明的程序，测试会执行该文件。
 
-## 3　已执行的验收
+## 3　Windows 与 Linux 联调
+
+在 WSL2 Ubuntu 22.04 x86_64 和 Windows x64 之间通过回环地址运行两端独立安装包。Linux 侧用 Zig 0.13.0 的 `zig cc -target x86_64-windows-gnu -O2 -s tests/demo/probe.c -o app.exe` 交叉编译，再用 `gcc tests/demo/probe.c -o linux-probe` 构造错误平台的对照样本。两端设置 PIP_NO_INDEX=1，使用临时用户状态和空虚拟环境目录。
+
+1. Linux 运行 `bash start.sh 127.0.0.1 --port 任选空闲端口`。Windows 用 `.\connect.cmd 127.0.0.1 --port 同一端口` 配对。仅在支持跨系统回环的环境使用此地址。物理双机应填对方的内网 IP。
+2. 依照工程首页的顺序，用问答核对中文，省略 target 请求构建。Linux 用 inspect 确认收到 windows-x64。
+3. 发布 linux-probe 应返回 NOT_PE。向原任务发布 app.exe，Windows 用 fetch 下载并对比字节。显式执行 smoke，检查退出码 0 和 pass，再回传，最终状态应为 accepted。
+
+上述步骤已在 Windows Python 3.13 和 Ubuntu Python 3.10 通过。跨机器防火墙和真实项目运行时依赖尚需在使用环境核实。
+
+### 已执行的验收
 
 本机 Windows x64、Python 3.13、MSVC Release、OpenSSH 客户端。HTTP 和 MCP 后端均为测试替身。测试替身复用预先编译的真实 C 程序模拟发布，不调用真实代码生成模型。
 
 | 检查项 | 实际观察 |
 |---|---|
-| 离线契约检查 | 原有协议 9 项、配对 4 项，共 13 项通过 |
+| 离线契约检查 | 原有协议 9 项、配对 4 项、Windows 制品 2 项，共 15 项通过 |
 | 内网直连 | inbox 模式通过配对、问答、传包、验证、反馈、重启重连和换钥测试。模拟 HTTP、MCP 自动投递通过 |
 | 两种服务的完整链路 | build → pending → poll → review → release → fetch → run → feedback → ask → answer 均通过 |
 | 文件正确性 | 原始二进制逐字节相等。对传输和本地文件分别造错，检测失败且旧缓存未被错误下载覆盖 |
