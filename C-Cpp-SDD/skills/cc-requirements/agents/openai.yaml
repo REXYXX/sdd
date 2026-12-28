@@ -1,0 +1,4 @@
+interface:
+  display_name: "C/C++ · 01 需求分析"
+  short_description: "把 C/C++ 需求拆成可验收的行为规则，明确边界、错误优先级和待决项"
+  default_prompt: "请用 $cc-requirements 把本次需求整理成带编号的行为规则，列出关键反例和未决问题。"

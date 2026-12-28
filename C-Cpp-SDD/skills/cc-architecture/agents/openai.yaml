@@ -1,0 +1,4 @@
+interface:
+  display_name: "C/C++ · 02 架构设计"
+  short_description: "为 C/C++ 工程划分模块与构建边界，明确状态归属、资源生命周期与依赖"
+  default_prompt: "请用 $cc-architecture 根据当前需求和项目约束设计模块边界，走查成功与失败路径。"

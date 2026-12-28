@@ -1,0 +1,4 @@
+interface:
+  display_name: "C/C++ · 05 一致性检查"
+  short_description: "核对 C/C++ 需求、设计、头文件、实现和测试，定位偏差与最小反例"
+  default_prompt: "请用 $cc-review 只做一致性复核，指出具体偏差、复现条件和证据缺口。"

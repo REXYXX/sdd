@@ -1,0 +1,4 @@
+interface:
+  display_name: "C/C++ · 04 编码实现"
+  short_description: "按 C/C++ 任务卡小步实现、编译与自测，保护既有接口和验收预期"
+  default_prompt: "请用 $cc-implement 按已定设计实现当前任务并实际运行相关检查，报告变更与证据。"

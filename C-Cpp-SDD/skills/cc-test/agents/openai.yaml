@@ -1,0 +1,4 @@
+interface:
+  display_name: "C/C++ · 06 测试设计与执行"
+  short_description: "为 C/C++ 工程设计单元测试和独立黑盒用例，按授权落地并报告实测结果"
+  default_prompt: "请用 $cc-test 根据公开契约设计黑盒用例，再按模块契约补 UT 并执行可用的测试。"

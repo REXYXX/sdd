@@ -1,0 +1,4 @@
+interface:
+  display_name: "C/C++ · 03 详细设计"
+  short_description: "把 C/C++ 架构细化为函数契约、数据结构、状态转换和小型实现任务"
+  default_prompt: "请用 $cc-design 为选定模块补齐接口契约、边界、失败处理及实现任务卡。"
