@@ -18,7 +18,8 @@ int main(int argc, char **argv) {
         puts("PASS");
         return 0;
     }
-    if (fgets(line, sizeof line, stdin) && strncmp(line,"LEFT",4)==0) {
+    if (!fgets(line, sizeof line, stdin)) return feof(stdin) ? 0 : 2;
+    if (strncmp(line,"LEFT",4)==0) {
         puts("LEFT 5");
         return 0;
     }

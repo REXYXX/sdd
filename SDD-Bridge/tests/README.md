@@ -25,7 +25,12 @@ Visual Studio 多配置生成器对应的命令如下。
 ```text
 python -B -X utf8 tests/loopback.py http build-demo/Release/probe.exe
 python -B -X utf8 tests/loopback.py mcp build-demo/Release/probe.exe
+python -B -X utf8 tests/direct_loopback.py build-demo/Release/probe.exe
+python -B -X utf8 tests/direct_loopback.py build-demo/Release/probe.exe --mode http
+python -B -X utf8 tests/direct_loopback.py build-demo/Release/probe.exe --mode mcp
 ```
+
+direct_loopback 使用实际的 start 与 connect 命令、临时用户目录、临时端口。默认用 inbox，不需要预写任何 JSON，覆盖输入错误配对码、拒绝重复配对、禁止其他命令、提问答复、发布下载、运行和反馈、MCP 无配置调用、重启免输码、服务器密钥变化和重新配对。另两种模式启动模拟服务，覆盖现有配置自动识别项目和站点、自动投递与回传。测试码由测试进程通过标准输入交给客户端，不记录在命令行。
 
 Linux x64 单配置生成器可将二进制路径替换为 build-demo/probe。测试脚本目前只适配 Windows x64 和 Linux x64。真实运行器可另外配置 ARM 和外接设备。不要传入来源不明的程序，测试会执行该文件。
 
@@ -35,7 +40,8 @@ Linux x64 单配置生成器可将二进制路径替换为 build-demo/probe。�
 
 | 检查项 | 实际观察 |
 |---|---|
-| 离线契约检查 | 9 条通过 |
+| 离线契约检查 | 原有协议 9 项、配对 4 项，共 13 项通过 |
+| 内网直连 | inbox 模式通过配对、问答、传包、验证、反馈、重启重连和换钥测试。模拟 HTTP、MCP 自动投递通过 |
 | 两种服务的完整链路 | build → pending → poll → review → release → fetch → run → feedback → ask → answer 均通过 |
 | 文件正确性 | 原始二进制逐字节相等。对传输和本地文件分别造错，检测失败且旧缓存未被错误下载覆盖 |
 | 同 ID 提交与反馈 | 服务只接到一次 build 和一次 feedback，内容变化被拒绝 |

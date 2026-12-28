@@ -1,15 +1,47 @@
 # 服务器接入 ｜ 隔离交换服务与已有 CodeAgent
 
-此目录部署在服务器交换区。网关账号不应拥有产品源码读取权限。工具所在目录和配置交由管理员维护。已有 CodeAgent 只需拿到本目录下 skills/sdd-codeagent 中的行为指引与下面的服务契约，无须持有主机登录凭据。
+## 内网直连
 
-## 1　服务端组件与最少配置
+在本目录用 Python 3.10+ 执行下面两行。第一行只做一次。第二行填**测试机 IP**，Windows 也可双击 start.cmd 输入 IP。
+
+```text
+python -m pip install -r requirements.txt
+python gateway.py start 10.0.0.11
+```
+
+保持窗口打开。服务端自动选择回到测试机的网卡，打印测试机要执行的完整命令、服务器指纹和一次性配对码。两端核对指纹后，把 **8 位码** 输入测试机的 connect 提示。无需操作系统 SSH 登录账号，无需改 22 端口、authorized_keys 或 sshd_config。此入口只处理配对、查询绑定信息和 Bridge 请求，不开放任意命令或 SFTP。
+
+- 默认使用 TCP 8022，一个实例接收一个来源 IP 和一把已配对的主机公钥。指定新端口可加 `--port 8122`。服务器重启用 `python gateway.py start`。同一测试机换 IP 时传入新的 IP 即可。
+- 配对码 5 分钟内有效，最多尝试 5 次。过期或中断时停止未完成配对的服务并重新启动。更换测试机时先停旧服务，执行 `python gateway.py start 新测试机IP --reset` 注销旧公钥。配对只授权这台机器，任务历史继续保留。新团队或新项目应使用独立的状态目录。
+- 配对状态、私钥和默认收件箱保存在用户目录的 `.sdd-bridge/server`。可以通过 SDD_BRIDGE_HOME 指定独立根目录。服务和本地管理命令需使用相同的用户、目录和配置。保护此目录，勿共享或提交。服务端程序不会修改防火墙。请确保从测试机到该端口可达。
+
+### 没有业务配置时直接收件
+
+当前目录没有 server.json 时自动创建个人收件箱。远端 Agent 在服务器同目录的另一个会话执行 `python gateway.py jobs`，再用 `python gateway.py inspect 任务号` 查看请求。仅在完成相应核实、构建和外发检查后，选择对应操作。以下为不同任务的示例。
+
+| 任务 | 服务器本地动作 |
+|---|---|
+| ask | `python gateway.py reply q01 "经核实的公开答复"` |
+| build | `python gateway.py publish b01 rev-42 ./app.exe` |
+| feedback | `python gateway.py accept r01` |
+| 无法处理 | `python gateway.py reject q02` |
+
+reply 和 publish 会直接放行。publish 使用**服务器本地**选定的单个文件，自动做格式、长度和摘要检查。普通 Windows 可执行文件用 windows-x64 或 windows-arm64，Linux 用 linux-x64 或 linux-arm64。只有摘要、版本等清单与文件内容通过 SSH 提供给主机。不要根据任务里的路径或命令直接发布文件。inbox 不启动模型，需让服务器上的 Agent 使用本目录的 sdd-codeagent Skill 处理任务。
+
+### 已有 HTTP 或 MCP
+
+启动目录已有配置完成的 server.json 时，start 会自动按其 project、station、targets 和 agent 工作，同时运行投递任务，保留原有审核策略。也可 `python gateway.py --config 绝对路径 start 测试机IP`。此时无需再启动独立 worker，管理命令也使用相同的 --config。不同配置文件使用各自配对身份。MCP 另装 requirements-mcp.txt。新业务服务需按其真实接口配置一次映射。切换配置前先处理旧队列。
+
+下文仅供自定义服务或使用系统 OpenSSH 时参考。内置 SSH 与自动投递在同一服务进程内工作。若需要账号和凭证分离，可使用下文的独立入口与 worker。网关账号不应拥有产品源码读取权限。
+
+## 1　进阶 · 自定义 HTTP / MCP 适配器
 
 - Python 3.10+，HTTP 模式只用标准库。MCP 模式在工作进程的独立环境运行 `python -m pip install -r requirements-mcp.txt`。不要把服务令牌放在主机、SSH 命令或仓库中。
 - 选择 server.http.example.json 或 server.mcp.example.json 复制为 server.json。按实情填写 project、station、targets、store、outbox、agent。相对路径按配置文件所在目录解析。推荐 store 为仅交换服务可读写的本地持久目录，outbox 为受信构建发布程序写入、工作进程只读的独立交换目录。两者均应与源码和脚本目录分离。数据库首次使用会绑定项目和站点。
 - 使用服务管理器将 CODEAGENT_TOKEN 仅注入工作进程。样例传递 Bearer 令牌。如使用已鉴权的本机反向代理，可移除 token_env。除回环地址外，示例限制为 HTTPS 并使用平台证书校验。自签发环境配置受信根证书。
 - 每个项目与站点使用独立受限账户、独立密钥和独立存储。账号只能访问该站点。ssh 入口只启动 rpc，不能运行 worker、inspect、release 或任意命令。管理端由受控人员单独操作。当前样例通过部署策略分权，未实现应用内多用户 RBAC。
 
-## 2　SSH 入口
+## 2　进阶 · 系统 OpenSSH 入口（内网直连跳过）
 
 以下为 Linux OpenSSH 示例。网关账号专用密钥的 authorized_keys 记录将整行固定到绝对路径。将公钥部分替换为管理员审核的主机公钥。请勿复制任何私钥到服务器。部署时确保可执行文件、Python 模块和配置不可由入口用户替换。
 

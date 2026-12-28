@@ -9,8 +9,39 @@ from unittest.mock import patch
 BASE=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(BASE/"server"))
 from gateway import Exchange, public_text
+from listener import Pairing
 from adapters import bind
 from protocol import BridgeError, validate_event, sha
+
+
+class PairingContract(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name)/"peer.json"
+        self.pair = Pairing(self.path, "127.0.0.1", None, False)
+
+    def test_one_use(self):
+        code = self.pair.pin
+        self.pair.save()
+        self.assertNotIn("pin", json.loads(self.path.read_bytes()))
+        self.assertTrue(self.pair.authorize(code))
+        self.assertFalse(self.pair.authorize(code))
+        self.assertEqual(Pairing(self.path,None,None,False).port, 8022)
+
+    def test_attempt_limit(self):
+        for _ in range(5):
+            self.assertFalse(self.pair.authorize("incorrect"))
+        self.assertFalse(self.pair.authorize(self.pair.pin))
+
+    def test_expired(self):
+        with patch("listener.time.monotonic", return_value=self.pair.expires):
+            self.assertFalse(self.pair.authorize(self.pair.pin))
+
+    def test_invalid_ip_and_port(self):
+        for ip, port in [("0.0.0.0",8022), ("name",8022), ("127.0.0.1",65536)]:
+            with self.subTest(ip=ip,port=port), self.assertRaises(BridgeError):
+                Pairing(self.path, ip, port, False)
 
 
 class Contract(unittest.TestCase):

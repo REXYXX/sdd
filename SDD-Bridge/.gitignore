@@ -1,0 +1,14 @@
+/host/host.json
+/host/ssh-config
+/host/mcp.json
+/host/results/
+/server/server.json
+/server/release/
+/server/var/
+/build-demo/
+.venv/
+.sdd-bridge/
+__pycache__/
+.env
+*.key
+*.pem

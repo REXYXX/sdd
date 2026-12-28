@@ -1,6 +1,21 @@
 # SDD Bridge ｜ 远程开发与本机上机验证
 
-建议把现有 CodeAgent 留在源码区。在服务器一侧增加一个没有仓库读取权限的交换服务，本机只连接这个入口。服务器适配现有 HTTP 或 MCP 服务，主机使用本地 CLI 或 stdio MCP 工具。开发、问答、下载、上机和反馈是独立操作，可以逐步开放。
+## 内网首选 · 填对方 IP，配对一次
+
+假设测试机是 `10.0.0.11`，服务器是 `10.0.0.22`。两端使用 Python 3.10+，在各自目录首次安装一次 `python -m pip install -r requirements.txt`。默认只需测试机能访问服务器 TCP 8022。
+
+| 顺序 | 在哪里操作 | Windows 双击 | 或在该目录执行 |
+|---|---|---|---|
+| 1 | 服务器的 server 目录 | start.cmd，填测试机 IP | `python gateway.py start 10.0.0.11` |
+| 2 | 测试机的 host 目录 | connect.cmd，填服务器 IP | `python host.py connect 10.0.0.22` |
+
+核对两边的 SSH 指纹，确认一致后在测试机输入服务器显示的 **8 位配对码**。看到 `"connected":true` 即可使用。保持服务窗口运行。之后服务器重启只需 `python gateway.py start`，测试机直接用 `python host.py doctor` 或 Agent 工具。无需创建 SSH 账号、编辑 JSON 或交换密钥。
+
+**立即验证问答**　若 doctor 显示 `mode=inbox`，两边的 Agent 用命令行交接。在测试机执行 `python host.py ask q01 "是否支持离线启动？"`。在服务器另开同目录终端，用 `python gateway.py inspect q01` 查看请求，核实后用 `python gateway.py reply q01 "已核实的公开答复"` 发布。测试机用 `python host.py status q01` 查看答复。
+
+**已经接好 CodeAgent**　启动目录有配置完成的 server.json 时，服务会自动投递给 HTTP 或 MCP，并沿用原审核策略。只有 IP 不能推断业务接口、工具名或令牌。未配置服务时，inbox 会等待服务器侧 Agent 主动处理。联通本身不会发起构建或执行程序。
+
+参阅 服务器接入（工程包内 server/README.md） 和 本机接入（工程包内 host/README.md） 了解发布、上机、换机和进阶配置。原有系统 OpenSSH 模式仍可使用。
 
 ## 1　架构
 
@@ -15,7 +30,7 @@ flowchart LR
     end
     subgraph G["服务器 · 交换区"]
       GW["受限 SSH 入口"] <--> Q["SQLite 任务与状态"]
-      W["适配进程"] <--> Q
+      W["收件箱 / 自动适配进程"] <--> Q
       PUB["发布复核"] --> O["已放行制品与答复"]
       O --> GW
     end
@@ -25,7 +40,7 @@ flowchart LR
     end
     HC -->|"主机主动 SSH · 提问 / 任务 / 摘要"| GW
     GW -->|"同一连接返回状态、答复或二进制"| HC
-    W <-->|"HTTP 或 MCP · 只调固定接口"| CA
+    W <-->|"本地 CLI 或 HTTP / MCP"| CA
     P --> PUB
     W --> PUB
 ```
@@ -90,11 +105,11 @@ win-r02   在同一配置下重测 win-b02，对比失败用例和完整回归
 - 网关仅接收 ping、submit、status、fetch 四种请求。无任意文件路径、远程命令、仓库搜索或通用 SFTP 接口。二进制经 SSH 的标准输出原样传输。主机不需要监听端口或配置反向 SSH。
 - 真实服务将只读问答、开发构建、接收反馈分配给不同授权策略。自由文本不能决定工作目录、运行命令、工具或审批范围。原始回复不直接透传。默认人工放行，内容过滤不能替代审查。若内部平台没有发布审核，保留 manual。
 - 二进制可能含符号、路径和字符串。构建发布流水线应按项目要求清除调试资料、检查嵌入信息并验签。SSH 与摘要校验无法证明制品本身可信，也不保证从二进制中无法推断实现。强保密要求下应把运行放到受管设备或隔离实验室，主机只取测试报告。
-- 运行下载程序应使用隔离、低权限的验证环境，限制网络、磁盘与进程树，避免让被测程序读到 SSH 私钥或改写证据。示例没有实现 OS 沙箱、硬件互斥、制品签名体系或独立审批身份系统。测试配置默认禁用。
+- 运行下载程序应使用隔离、低权限的验证环境，限制网络、磁盘与进程树，避免让被测程序读到 SSH 私钥或改写证据。示例没有实现 OS 沙箱、硬件互斥、制品签名体系或独立审批身份系统。直连内置 smoke 需要显式调用 run，传统模式的示例配置默认禁用。
 
 ## 6　怎么试点
 
-1. 服务端先选一个适配器，按 服务器说明（工程包内 server/README.md） 映射四个操作，接入专用 SSH 入口和一个测试项目。主机按 主机说明（工程包内 host/README.md） 配置别名。先做 doctor 与只读问答。
+1. 先做直连配对、doctor 与只读问答。需要自动投递时再配置业务适配器。
 2. 选一个无设备副作用的已知构建，跑通发布、取包、校验。再启用一组已知结果的上机用例，分别得到通过、断言失败、环境不完整三种结果。
 3. 审核摘要后回传，确认 CodeAgent 能按批次找到原构建。演练答疑、授权修复、发新包和回归。最后接入第二种平台和实机授权，不同时铺开。
 4. 用 本机 Skill（工程包内 host/skills/sdd-host/SKILL.md） 和 远端 Skill（工程包内 server/skills/sdd-codeagent/SKILL.md） 固定操作顺序。已有 C/C++ 七个 Skill 继续用于远端开发，本机只需公开契约和适用的黑盒用例。
@@ -108,9 +123,35 @@ win-r02   在同一配置下重测 win-b02，对比失败用例和完整回归
 
 # 本机 Agent 快速接入
 
-只需本目录。CLI 使用 Python 3.10+ 标准库和本机 OpenSSH 客户端。本机不需要源码目录、远程 CodeAgent 地址或 API 令牌。以下命令在本目录运行，使用本环境中可用的 Python 命令。
+## 内网直连
 
-## 1　配置
+只需本目录和 Python 3.10+。先让服务器启动，再在本目录执行下面两行。第一行只需安装一次。第二行替换为**服务器 IP**，Windows 也可双击 connect.cmd 输入 IP。
+
+```text
+python -m pip install -r requirements.txt
+python host.py connect 10.0.0.22
+```
+
+核对两端的 SSH 指纹，匹配后在本机终端输入 8 位配对码。成功会显示 `"connected":true` 和平台列表。之后同一用户运行 `python host.py doctor` 即可，不再输入密码。内置 SSH 客户端只使用本应用的身份，配对后校验已保存的服务器公钥。[AsyncSSH 主机公钥接口](https://asyncssh.readthedocs.io/en/latest/api.html#asyncssh.get_server_host_key)
+
+**怎样使用**　doctor 返回 inbox 时由服务器侧 Agent 主动收件。返回 http 或 mcp 时由相应适配器处理。先试 `python host.py ask q01 "启动需要哪些条件？"`，之后用 `python host.py status q01` 查答复。
+
+如获准验证一个能无参数启动的程序，可用以下操作。把 windows-x64 换成 doctor 中与本机相符的 runner_host。逐条执行，到 ready 才能下载，确认程序可信且允许执行后再 run。
+
+```text
+python host.py build b01 windows-x64 "构建无参数可启动的验证程序"
+python host.py status b01
+python host.py fetch b01
+python host.py run b01 smoke r01
+python host.py report r01
+python host.py feedback r01
+```
+
+内置 smoke 只验证本机程序无参数、空输入时能在 10 秒内退出且退出码为 0。它不证明业务验收通过，不会自行启动下载的程序。设备烧录、参数和业务断言按第 3 节另配。自定义 profiles 可写入用户目录下的 `.sdd-bridge/host/host.json`，同一服务器重连保留设置。CLI 与 MCP 均按显式 --config、个人配对、当前目录 host.json 的顺序选择配置。配对完成后同用户启动 agent_mcp.py 可省略 --config 及其路径。
+
+**连接异常**　确认服务器窗口仍在运行，双方填写对方 IP，TCP 8022 可达。自选端口时两端都追加 `--port 端口号`。服务器变更 IP 时重新 connect。公钥变更会停止连接，先向服务器管理员核实，确认换机后用 `python host.py connect 新IP --reset` 重新配对。不要把配对码或私钥给 Agent，也不要把 .sdd-bridge 提交到 Git。
+
+## 1　进阶 · 原有系统 OpenSSH 配置（直连跳过）
 
 复制 host.example.json 为 host.json。将 ssh-config.example 的内容合并到本机批准的 OpenSSH 客户端配置，或在 host.json 中设置 `"ssh_config":"本地配置文件路径"`。替换服务器名称、账号、密钥路径和别名。由管理员通过可信渠道提供主机指纹并提前核对 known_hosts。本客户端固定开启严格主机密钥校验和非交互认证。[OpenSSH 客户端选项](https://man.openbsd.org/ssh_config.5#StrictHostKeyChecking)
 
@@ -169,16 +210,48 @@ CLI 的 run 和 report 退出码 0 表示测试通过，3 表示断言失败，4
 
 # 服务器接入 ｜ 隔离交换服务与已有 CodeAgent
 
-此目录部署在服务器交换区。网关账号不应拥有产品源码读取权限。工具所在目录和配置交由管理员维护。已有 CodeAgent 只需拿到本目录下 skills/sdd-codeagent 中的行为指引与下面的服务契约，无须持有主机登录凭据。
+## 内网直连
 
-## 1　服务端组件与最少配置
+在本目录用 Python 3.10+ 执行下面两行。第一行只做一次。第二行填**测试机 IP**，Windows 也可双击 start.cmd 输入 IP。
+
+```text
+python -m pip install -r requirements.txt
+python gateway.py start 10.0.0.11
+```
+
+保持窗口打开。服务端自动选择回到测试机的网卡，打印测试机要执行的完整命令、服务器指纹和一次性配对码。两端核对指纹后，把 **8 位码** 输入测试机的 connect 提示。无需操作系统 SSH 登录账号，无需改 22 端口、authorized_keys 或 sshd_config。此入口只处理配对、查询绑定信息和 Bridge 请求，不开放任意命令或 SFTP。
+
+- 默认使用 TCP 8022，一个实例接收一个来源 IP 和一把已配对的主机公钥。指定新端口可加 `--port 8122`。服务器重启用 `python gateway.py start`。同一测试机换 IP 时传入新的 IP 即可。
+- 配对码 5 分钟内有效，最多尝试 5 次。过期或中断时停止未完成配对的服务并重新启动。更换测试机时先停旧服务，执行 `python gateway.py start 新测试机IP --reset` 注销旧公钥。配对只授权这台机器，任务历史继续保留。新团队或新项目应使用独立的状态目录。
+- 配对状态、私钥和默认收件箱保存在用户目录的 `.sdd-bridge/server`。可以通过 SDD_BRIDGE_HOME 指定独立根目录。服务和本地管理命令需使用相同的用户、目录和配置。保护此目录，勿共享或提交。服务端程序不会修改防火墙。请确保从测试机到该端口可达。
+
+### 没有业务配置时直接收件
+
+当前目录没有 server.json 时自动创建个人收件箱。远端 Agent 在服务器同目录的另一个会话执行 `python gateway.py jobs`，再用 `python gateway.py inspect 任务号` 查看请求。仅在完成相应核实、构建和外发检查后，选择对应操作。以下为不同任务的示例。
+
+| 任务 | 服务器本地动作 |
+|---|---|
+| ask | `python gateway.py reply q01 "经核实的公开答复"` |
+| build | `python gateway.py publish b01 rev-42 ./app.exe` |
+| feedback | `python gateway.py accept r01` |
+| 无法处理 | `python gateway.py reject q02` |
+
+reply 和 publish 会直接放行。publish 使用**服务器本地**选定的单个文件，自动做格式、长度和摘要检查。普通 Windows 可执行文件用 windows-x64 或 windows-arm64，Linux 用 linux-x64 或 linux-arm64。只有摘要、版本等清单与文件内容通过 SSH 提供给主机。不要根据任务里的路径或命令直接发布文件。inbox 不启动模型，需让服务器上的 Agent 使用本目录的 sdd-codeagent Skill 处理任务。
+
+### 已有 HTTP 或 MCP
+
+启动目录已有配置完成的 server.json 时，start 会自动按其 project、station、targets 和 agent 工作，同时运行投递任务，保留原有审核策略。也可 `python gateway.py --config 绝对路径 start 测试机IP`。此时无需再启动独立 worker，管理命令也使用相同的 --config。不同配置文件使用各自配对身份。MCP 另装 requirements-mcp.txt。新业务服务需按其真实接口配置一次映射。切换配置前先处理旧队列。
+
+下文仅供自定义服务或使用系统 OpenSSH 时参考。内置 SSH 与自动投递在同一服务进程内工作。若需要账号和凭证分离，可使用下文的独立入口与 worker。网关账号不应拥有产品源码读取权限。
+
+## 1　进阶 · 自定义 HTTP / MCP 适配器
 
 - Python 3.10+，HTTP 模式只用标准库。MCP 模式在工作进程的独立环境运行 `python -m pip install -r requirements-mcp.txt`。不要把服务令牌放在主机、SSH 命令或仓库中。
 - 选择 server.http.example.json 或 server.mcp.example.json 复制为 server.json。按实情填写 project、station、targets、store、outbox、agent。相对路径按配置文件所在目录解析。推荐 store 为仅交换服务可读写的本地持久目录，outbox 为受信构建发布程序写入、工作进程只读的独立交换目录。两者均应与源码和脚本目录分离。数据库首次使用会绑定项目和站点。
 - 使用服务管理器将 CODEAGENT_TOKEN 仅注入工作进程。样例传递 Bearer 令牌。如使用已鉴权的本机反向代理，可移除 token_env。除回环地址外，示例限制为 HTTPS 并使用平台证书校验。自签发环境配置受信根证书。
 - 每个项目与站点使用独立受限账户、独立密钥和独立存储。账号只能访问该站点。ssh 入口只启动 rpc，不能运行 worker、inspect、release 或任意命令。管理端由受控人员单独操作。当前样例通过部署策略分权，未实现应用内多用户 RBAC。
 
-## 2　SSH 入口
+## 2　进阶 · 系统 OpenSSH 入口（内网直连跳过）
 
 以下为 Linux OpenSSH 示例。网关账号专用密钥的 authorized_keys 记录将整行固定到绝对路径。将公钥部分替换为管理员审核的主机公钥。请勿复制任何私钥到服务器。部署时确保可执行文件、Python 模块和配置不可由入口用户替换。
 
@@ -286,7 +359,12 @@ Visual Studio 多配置生成器对应的命令如下。
 ```text
 python -B -X utf8 tests/loopback.py http build-demo/Release/probe.exe
 python -B -X utf8 tests/loopback.py mcp build-demo/Release/probe.exe
+python -B -X utf8 tests/direct_loopback.py build-demo/Release/probe.exe
+python -B -X utf8 tests/direct_loopback.py build-demo/Release/probe.exe --mode http
+python -B -X utf8 tests/direct_loopback.py build-demo/Release/probe.exe --mode mcp
 ```
+
+direct_loopback 使用实际的 start 与 connect 命令、临时用户目录、临时端口。默认用 inbox，不需要预写任何 JSON，覆盖输入错误配对码、拒绝重复配对、禁止其他命令、提问答复、发布下载、运行和反馈、MCP 无配置调用、重启免输码、服务器密钥变化和重新配对。另两种模式启动模拟服务，覆盖现有配置自动识别项目和站点、自动投递与回传。测试码由测试进程通过标准输入交给客户端，不记录在命令行。
 
 Linux x64 单配置生成器可将二进制路径替换为 build-demo/probe。测试脚本目前只适配 Windows x64 和 Linux x64。真实运行器可另外配置 ARM 和外接设备。不要传入来源不明的程序，测试会执行该文件。
 
@@ -296,7 +374,8 @@ Linux x64 单配置生成器可将二进制路径替换为 build-demo/probe。�
 
 | 检查项 | 实际观察 |
 |---|---|
-| 离线契约检查 | 9 条通过 |
+| 离线契约检查 | 原有协议 9 项、配对 4 项，共 13 项通过 |
+| 内网直连 | inbox 模式通过配对、问答、传包、验证、反馈、重启重连和换钥测试。模拟 HTTP、MCP 自动投递通过 |
 | 两种服务的完整链路 | build → pending → poll → review → release → fetch → run → feedback → ask → answer 均通过 |
 | 文件正确性 | 原始二进制逐字节相等。对传输和本地文件分别造错，检测失败且旧缓存未被错误下载覆盖 |
 | 同 ID 提交与反馈 | 服务只接到一次 build 和一次 feedback，内容变化被拒绝 |

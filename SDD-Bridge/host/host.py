@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from direct import config_path
+from lan import PORT, address, port_number, ssh_library
 from protocol import (BridgeError, LIMIT, VERSION, check, encode, key, message,
                       sha, validate_event, validate_manifest, verdict)
 
@@ -40,13 +42,20 @@ def machine():
 
 class Host:
     def __init__(self, config):
-        path = Path(config).resolve()
+        path = config_path(config).resolve()
+        check(path.is_file(), "NO_CONFIG_RUN_host.py_connect_SERVER_IP")
         self.cfg = load(path)
         self.base = path.parent
         self.project = key(self.cfg["project"])
         self.station = key(self.cfg["station"])
         self.root = (self.base / self.cfg["workspace"]).resolve() / self.project / self.station
         self.limit = int(self.cfg.get("max_bytes", 134217728))
+        self.link = self.cfg.get("lan")
+        if self.link:
+            self.cfg["profiles"].setdefault("smoke", {
+                "enabled": True, "mode": "native", "runner_host": machine(), "target": machine(),
+                "cases": [{"id": "startup", "exit": 0, "timeout": 10}]})
+            return
         self.ssh = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
                     "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no",
                     "-o", "ForwardX11=no", "-o", "ConnectTimeout=10"]
@@ -59,9 +68,15 @@ class Host:
                               version=VERSION, op=op, data=value))+b"\n"
         check(len(request) <= LIMIT, "REQUEST_TOO_LARGE")
         with tempfile.TemporaryFile() as stream:
-            p = subprocess.run(self.ssh, input=request, stderr=subprocess.PIPE, stdout=stream,
-                               timeout=self.cfg.get("ssh_timeout", 120), shell=False)
-            check(p.returncode == 0, "SSH_FAILED_CHECK_ALIAS_HOSTKEY_AND_ACCESS")
+            timeout = self.cfg.get("ssh_timeout", 120)
+            if self.link:
+                from direct import exchange, execute
+                ssh_library()
+                execute(exchange(self.link, request, stream, self.limit if op == "fetch" else 0), timeout)
+            else:
+                p = subprocess.run(self.ssh, input=request, stderr=subprocess.PIPE, stdout=stream,
+                                   timeout=timeout, shell=False)
+                check(p.returncode == 0, "SSH_FAILED_CHECK_ALIAS_HOSTKEY_AND_ACCESS")
             stream.seek(0)
             line = stream.readline(LIMIT+1)
             check(len(line) <= LIMIT and line.endswith(b"\n"), "BAD_HEADER")
@@ -189,9 +204,13 @@ class Host:
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default="host.json")
+    p.add_argument("--config", help="explicit host.json, otherwise use the paired server")
     sub = p.add_subparsers(dest="cmd",required=True)
     sub.add_parser("doctor")
+    connect = sub.add_parser("connect", help="pair once using the server IP")
+    connect.add_argument("ip")
+    connect.add_argument("--port", type=int, default=PORT)
+    connect.add_argument("--reset", action="store_true", help="allow a verified replacement server key")
     for op in ("build","ask","status","fetch","run","report","feedback"):
         cmd = sub.add_parser(op)
         cmd.add_argument("id")
@@ -203,11 +222,22 @@ def main():
         if op=="run":
             cmd.add_argument("profile")
             cmd.add_argument("runid")
-    a=p.parse_args()
+    if len(sys.argv) == 1 and sys.stdin.isatty():
+        ip = input("服务器 IP / Server IP (Enter = doctor): ").strip()
+        a = p.parse_args(["connect", ip] if ip else ["doctor"])
+    else:
+        a=p.parse_args()
+    if a.cmd == "connect":
+        from direct import execute, pair
+        check(not a.config, "CONNECT_USES_PERSONAL_SETTINGS_ONLY")
+        ssh_library()
+        a.config = execute(pair(address(a.ip), port_number(a.port), a.reset))
     host=Host(a.config)
-    if a.cmd=="doctor":
+    if a.cmd in ("connect","doctor"):
         result=host.rpc("ping",{})
         result.update(runner_host=machine(),profiles=list(host.cfg["profiles"]))
+        if a.cmd == "connect":
+            result["connected"] = True
     elif a.cmd in ("build","ask"):
         result=host.submit(dict(kind=a.cmd,id=a.id,ref=a.ref,text=message(a.text),
                                 target=getattr(a,"target",None)))
@@ -228,5 +258,14 @@ if __name__=="__main__":
     try:
         main()
     except Exception as exc:
-        print(json.dumps({"error": str(exc) if isinstance(exc, BridgeError) else type(exc).__name__}))
+        error = str(exc) if isinstance(exc, BridgeError) else type(exc).__name__
+        hints = {
+            "NO_CONFIG_RUN_host.py_connect_SERVER_IP": "先运行 python host.py connect 服务器IP",
+            "AUTH_FAILED_CHECK_PAIRING_CODE_OR_CLIENT_KEY": "检查配对码。已配对其他机器时，先在服务器确认后运行 start --reset，再重新配对。",
+            "SSH_UNREACHABLE_CHECK_BOTH_IPS_PORT_AND_SERVER": "检查两端填写的是对方 IP、服务端仍在运行且端口可达。",
+            "SERVER_KEY_CHANGED_CHECK_SERVER": "服务器身份改变。请向管理员核实，确认后再重新配对。",
+            "INVALID_IP": "请输入对方的 IP 地址，不带端口。"
+        }
+        print(json.dumps({"error":error, **({"hint":hints[error]} if error in hints else {})},
+                         ensure_ascii=False))
         sys.exit(2)

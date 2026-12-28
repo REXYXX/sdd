@@ -7,7 +7,10 @@ from mcp.client.stdio import stdio_client
 
 async def verify(enabled):
     entry=Path(__file__).resolve().parents[1]/"host/agent_mcp.py"
-    args=["-B",str(entry),"--config",str(Path("host.json").resolve())]
+    args=["-B",str(entry)]
+    paired = "--paired" in sys.argv
+    if not paired:
+        args += ["--config", str(Path("host.json").resolve())]
     for tool in enabled:
         args+=["--enable",tool]
     params=StdioServerParameters(command=sys.executable,args=args,env=dict(os.environ))
@@ -21,9 +24,9 @@ async def verify(enabled):
                 res=await client.call_tool("sdd_"+op,body)
                 assert not res.isError and required in res.structuredContent,res
             if enabled:
-                res=await client.call_tool("sdd_ask",{"id":"qa2","question":"确认验收范围","ref":"r1"})
+                res=await client.call_tool("sdd_ask",{"id":"qa2","question":"确认验收范围","ref":"missing"})
                 assert res.isError and "NOT_FOUND" in res.content[0].text,res
-                res=await client.call_tool("sdd_ask",{"id":"qa2","question":"确认验收范围","ref":"r2"})
+                res=await client.call_tool("sdd_ask",{"id":"qa2","question":"确认验收范围","ref":"r1" if paired else "r2"})
                 assert not res.isError and res.structuredContent["state"]=="queued",res
                 res=await client.call_tool("sdd_run",{"build_id":"b1","profile":"smoke","run_id":"r5"})
                 assert res.structuredContent["verdict"]=="pass"

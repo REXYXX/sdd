@@ -153,6 +153,7 @@ def run_checks(temp, mode, probe):
 async def exercise(mode,probe):
     with tempfile.TemporaryDirectory(prefix="ssh-lab-",dir=Path.cwd()) as tmp:
         temp=Path(tmp).resolve()
+        os.environ["SDD_BRIDGE_HOME"] = str(temp/"separate-state")
         user_key=asyncssh.generate_private_key("ssh-ed25519")
         server_key=asyncssh.generate_private_key("ssh-ed25519")
         user_key.write_private_key(temp/"identity")

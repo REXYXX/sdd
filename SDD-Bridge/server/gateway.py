@@ -1,5 +1,6 @@
 """SSH exchange and worker. Each trust domain uses a separate store."""
 import argparse
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import sqlite3
 import sys
 import tempfile
 import time
+from lan import home, store
 from protocol import (BridgeError, LIMIT, VERSION, check, encode, exact, key,
                       message, sha, validate_event, validate_manifest)
 
@@ -20,6 +22,20 @@ def public_text(value):
                         r'Bearer\s+|(?:[A-Z]:\\|/(?:etc|home|srv|opt|usr)/)|'
                         r'\.(?:cpp|hpp|pdb|cc|cxx|git)\b', value), "REVIEW_TEXT")
     return value
+
+
+def config_path(explicit, start=False):
+    if explicit:
+        return Path(explicit)
+    if Path("server.json").is_file():
+        return Path("server.json")
+    path = home("server")/"server.json"
+    if start and not path.exists():
+        store(path, dict(project="sdd", station="lan", store="data", outbox="release",
+              publication="manual", targets={
+                  "windows-x64":"app.exe", "windows-arm64":"app.exe",
+                  "linux-x64":"app", "linux-arm64":"app", "board-m4-v1":"firmware.bin"}))
+    return path
 
 
 class Exchange:
@@ -101,7 +117,7 @@ class Exchange:
         if op == "ping":
             exact(data, "")
             return {"project": self.project, "station": self.station, "targets": sorted(self.targets),
-                    "version": VERSION}
+                    "mode": self.cfg.get("agent", {}).get("type", "inbox"), "version": VERSION}
         if op == "submit":
             return self.submit(data)
         check(op in ("status", "fetch"), "UNKNOWN_OP")
@@ -111,18 +127,19 @@ class Exchange:
             check(result["state"] == "ready", "NOT_READY")
         return result
 
-    def snapshot(self, item, revision):
+    def snapshot(self, item, revision, source=None):
         jid, target = item["id"], item["target"]
         folder = self.out / jid
-        path = folder / self.targets[target]
-        check(not folder.is_symlink() and not path.is_symlink() and
-              path.resolve() == path and path.is_file(), "CHECK_OUTBOX")
+        name = self.targets[target]
+        path = folder / name if source is None else Path(os.path.abspath(source))
+        check((source is not None or not folder.is_symlink()) and not path.is_symlink()
+              and path.resolve() == path and path.is_file(), "CHECK_OUTBOX")
         with path.open("rb") as f:
             content = f.read(self.limit+1)
         check(0 < len(content) <= self.limit, "SIZE_LIMIT")
-        if path.name.endswith((".exe", ".dll")):
+        if name.endswith((".exe", ".dll")):
             check(content.startswith(b"MZ"), "NOT_PE")
-        if path.name in ("app", "app.so"):
+        if name in ("app", "app.so"):
             check(content.startswith(b"\x7fELF"), "NOT_ELF")
         manifest = dict(id=jid, target=target, revision=revision, bytes=len(content), sha256=sha(content))
         validate_manifest(manifest)
@@ -162,7 +179,29 @@ class Exchange:
         final = "ready" if json.loads(r["payload"])["kind"] == "build" else "answered"
         self.update(jid, final, public=r["draft"], draft=None)
 
+    def respond(self, args):
+        """An explicit, server-local release decision on a manual inbox item."""
+        check("agent" not in self.cfg, "ADAPTER_OWNS_QUEUE")
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            job = self.row(args.id)
+            check(job["state"] == "queued", "NOT_QUEUED")
+            item = json.loads(job["payload"])
+            check(item["kind"] == {"reply":"ask", "publish":"build", "accept":"feedback"}[args.cmd],
+                  "WRONG_JOB_KIND")
+            if args.cmd == "accept":
+                self.update(args.id, "accepted")
+            else:
+                if args.cmd == "reply":
+                    data = dict(answer=public_text(args.answer))
+                else:
+                    data = self.snapshot(item, args.revision, args.file)
+                self.update(args.id, "review", draft=encode(data).decode())
+                self.release(args.id)
+        return self.status(args.id)
+
     def tick(self):
+        check("agent" in self.cfg, "MANUAL_INBOX_USE_jobs_AND_inspect")
         from adapters import invoke
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
@@ -194,10 +233,10 @@ class Exchange:
         return self.status(jid)
 
 
-def serve(filename):
+def dispatch(filename, line):
     blob = None
+    ex = None
     try:
-        line = sys.stdin.buffer.readline(LIMIT+1)
         check(len(line) <= LIMIT and line.endswith(b"\n"))
         request = json.loads(line)
         ex = Exchange(filename)
@@ -208,28 +247,75 @@ def serve(filename):
         reply = {"ok": False, "error": str(err)}
     except Exception:
         reply = {"ok": False, "error": "GATEWAY_ERROR"}
-    sys.stdout.buffer.write(encode(reply)+b"\n")
+    finally:
+        if ex is not None:
+            ex.db.close()
+    return encode(reply)+b"\n", blob
+
+
+def serve(filename):
+    header, blob = dispatch(filename, sys.stdin.buffer.readline(LIMIT+1))
+    sys.stdout.buffer.write(header)
     if blob is not None:
         with blob:
             shutil.copyfileobj(blob, sys.stdout.buffer, 1024*1024)
 
 
+def auto_tick(path):
+    ex = Exchange(path)
+    try:
+        return ex.tick()["state"]
+    finally:
+        ex.db.close()
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--config", default="server.json")
+    p.add_argument("--config", help="custom server.json for an existing HTTP/MCP service")
     sub = p.add_subparsers(dest="cmd", required=True)
+    start = sub.add_parser("start", help="start the LAN listener for one verification host")
+    start.add_argument("ip", nargs="?", help="verification host IP, remembered after first use")
+    start.add_argument("--port", type=int)
+    start.add_argument("--reset", action="store_true", help="revoke the paired host and issue a new code")
+    for op in ("reply", "publish", "accept"):
+        s = sub.add_parser(op, help="local inbox only, explicitly release "+op)
+        s.add_argument("id", type=key)
+        if op == "reply":
+            s.add_argument("answer")
+        elif op == "publish":
+            s.add_argument("revision")
+            s.add_argument("file", type=Path)
     for op in ("rpc", "tick", "worker", "inspect", "release", "reject", "reconcile", "jobs"):
         s = sub.add_parser(op)
         if op in ("inspect", "release", "reject", "reconcile"):
             s.add_argument("id", type=key)
         if op == "reconcile":
             s.add_argument("response_json", type=Path)
-    a = p.parse_args()
+    if len(sys.argv) == 1 and sys.stdin.isatty():
+        ip = input("测试机 IP / Verification host IP (Enter = reuse): ").strip()
+        a = p.parse_args(["start", ip] if ip else ["start"])
+    else:
+        a = p.parse_args()
+    a.config = config_path(a.config, start=a.cmd=="start")
+    check(a.config.is_file(), "NO_CONFIG_RUN_gateway.py_start_HOST_IP")
     if a.cmd == "rpc":
         serve(a.config)
         return
     ex = Exchange(a.config)
-    if a.cmd in ("tick", "worker"):
+    if a.cmd == "start":
+        from listener import listen
+        mode = ex.cfg["agent"]["type"] if "agent" in ex.cfg else "inbox"
+        info = dict(project=ex.project, station=ex.station, mode=mode)
+        ex.db.close()
+        try:
+            asyncio.run(listen(a.config, a, info, dispatch, auto_tick if "agent" in ex.cfg else None))
+        except KeyboardInterrupt:
+            pass
+        except OSError as err:
+            raise BridgeError("CHECK_HOST_IP_ROUTE_AND_LISTEN_PORT: " + str(err)) from err
+    elif a.cmd in ("reply", "publish", "accept"):
+        print(encode(ex.respond(a)).decode())
+    elif a.cmd in ("tick", "worker"):
         while True:
             outcome = ex.tick()
             if a.cmd == "tick" or outcome["state"] != "idle":
@@ -249,7 +335,8 @@ def main():
             if a.cmd == "release":
                 ex.release(a.id)
             elif a.cmd == "reject":
-                check(ex.row(a.id)["state"] == "review", "NOT_IN_REVIEW")
+                allowed = ("review",) if "agent" in ex.cfg else ("queued", "review")
+                check(ex.row(a.id)["state"] in allowed, "NOT_IN_REVIEW")
                 ex.update(a.id, "failed", draft=None)
             else:
                 ex.settle(a.id, json.loads(a.response_json.read_text(encoding="utf-8-sig")))

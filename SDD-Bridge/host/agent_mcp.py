@@ -1,5 +1,6 @@
 """Optional local stdio MCP facade. Mutating tools are opt-in."""
 import argparse
+import asyncio
 from functools import wraps
 from typing import Any
 from pathlib import Path
@@ -10,19 +11,22 @@ from protocol import BridgeError, key
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--config",type=Path,required=True)
+    p.add_argument("--config",type=Path,help="optional when this user has already paired")
     p.add_argument("--enable",action="append",default=[],
                    choices=["ask","build","fetch","run","feedback"])
     args=p.parse_args()
     service=FastMCP("SDD Validation",log_level="ERROR")
     host=Host(args.config)
+    # Run the synchronous CLI off the MCP event loop. Serialize access to the local run cache.
+    lock = asyncio.Lock()
 
     def op(name, mutable=False):
         def register(fn):
             @wraps(fn)
-            def wrapper(*a, **kw):
+            async def wrapper(*a, **kw):
                 try:
-                    return fn(*a, **kw)
+                    async with lock:
+                        return await asyncio.to_thread(fn, *a, **kw)
                 except BridgeError as e:
                     raise ValueError(str(e)) from None
                 except Exception as e:

@@ -1,8 +1,34 @@
 # 本机 Agent 快速接入
 
-只需本目录。CLI 使用 Python 3.10+ 标准库和本机 OpenSSH 客户端。本机不需要源码目录、远程 CodeAgent 地址或 API 令牌。以下命令在本目录运行，使用本环境中可用的 Python 命令。
+## 内网直连
 
-## 1　配置
+只需本目录和 Python 3.10+。先让服务器启动，再在本目录执行下面两行。第一行只需安装一次。第二行替换为**服务器 IP**，Windows 也可双击 connect.cmd 输入 IP。
+
+```text
+python -m pip install -r requirements.txt
+python host.py connect 10.0.0.22
+```
+
+核对两端的 SSH 指纹，匹配后在本机终端输入 8 位配对码。成功会显示 `"connected":true` 和平台列表。之后同一用户运行 `python host.py doctor` 即可，不再输入密码。内置 SSH 客户端只使用本应用的身份，配对后校验已保存的服务器公钥。[AsyncSSH 主机公钥接口](https://asyncssh.readthedocs.io/en/latest/api.html#asyncssh.get_server_host_key)
+
+**怎样使用**　doctor 返回 inbox 时由服务器侧 Agent 主动收件。返回 http 或 mcp 时由相应适配器处理。先试 `python host.py ask q01 "启动需要哪些条件？"`，之后用 `python host.py status q01` 查答复。
+
+如获准验证一个能无参数启动的程序，可用以下操作。把 windows-x64 换成 doctor 中与本机相符的 runner_host。逐条执行，到 ready 才能下载，确认程序可信且允许执行后再 run。
+
+```text
+python host.py build b01 windows-x64 "构建无参数可启动的验证程序"
+python host.py status b01
+python host.py fetch b01
+python host.py run b01 smoke r01
+python host.py report r01
+python host.py feedback r01
+```
+
+内置 smoke 只验证本机程序无参数、空输入时能在 10 秒内退出且退出码为 0。它不证明业务验收通过，不会自行启动下载的程序。设备烧录、参数和业务断言按第 3 节另配。自定义 profiles 可写入用户目录下的 `.sdd-bridge/host/host.json`，同一服务器重连保留设置。CLI 与 MCP 均按显式 --config、个人配对、当前目录 host.json 的顺序选择配置。配对完成后同用户启动 agent_mcp.py 可省略 --config 及其路径。
+
+**连接异常**　确认服务器窗口仍在运行，双方填写对方 IP，TCP 8022 可达。自选端口时两端都追加 `--port 端口号`。服务器变更 IP 时重新 connect。公钥变更会停止连接，先向服务器管理员核实，确认换机后用 `python host.py connect 新IP --reset` 重新配对。不要把配对码或私钥给 Agent，也不要把 .sdd-bridge 提交到 Git。
+
+## 1　进阶 · 原有系统 OpenSSH 配置（直连跳过）
 
 复制 host.example.json 为 host.json。将 ssh-config.example 的内容合并到本机批准的 OpenSSH 客户端配置，或在 host.json 中设置 `"ssh_config":"本地配置文件路径"`。替换服务器名称、账号、密钥路径和别名。由管理员通过可信渠道提供主机指纹并提前核对 known_hosts。本客户端固定开启严格主机密钥校验和非交互认证。[OpenSSH 客户端选项](https://man.openbsd.org/ssh_config.5#StrictHostKeyChecking)
 
